@@ -189,7 +189,7 @@
   }
 
   /* ---------- Tableau des tirs ---------- */
-  function shotTable() {
+  function shotTable(kind) {
     if (!S.shots.length) return '';
     var T = S.cols.temps_s, P = S.cols.pression_index_g, A = has('angle_bras_deg') ? S.cols.angle_bras_deg : null, V = has('vitesse_bras_deg_s') ? S.cols.vitesse_bras_deg_s : null;
     var rows = S.shots.map(function (sh, k) {
@@ -199,14 +199,20 @@
     });
     function avg(key) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN; }
     function mm(key, f) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? fmt(Math.min.apply(null, v), f) + ' – ' + fmt(Math.max.apply(null, v), f) : '–'; }
+    function tbl(title, cols, foot) {
+      return '<div class="card lx-tirs"><h3>' + title + '</h3><div class="tp-tw"><table class="tp-t lx-tt"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        rows.map(function (r) { return '<tr data-t="' + r.t + '" title="Zoomer sur ce tir">' + cols.map(function (c) { return '<td>' + (c[1] === 'n' ? 'Tir ' + r.n : fmt(r[c[1]], c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '</tbody><tfoot><tr class="avg"><td>Moyenne</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : fmt(avg(c[1]), c[2])) + '</td>'; }).join('') + '</tr>' +
+        '<tr class="mm"><td>Mini – maxi</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : mm(c[1], c[2])) + '</td>'; }).join('') + '</tr></tfoot></table></div>' + foot + '</div>';
+    }
+    if (kind === 'bras') {
+      var cb = [['Tir', 'n', 0], ['Instant (s)', 't', 2]];
+      if (A) cb.push(['Angle du bras au tir (°)', 'a', 1]);
+      if (V) cb.push(['Vitesse du bras au tir (°/s)', 'v', 1]);
+      return cb.length > 2 ? tbl('Le bras au moment du tir', cb, '<p class="lx-read">Valeurs à l’instant du repère de tir. Cliquez sur une ligne pour zoomer sur le tir.</p>') : '';
+    }
     var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée du lâcher (s)', 'd', 2], ['Max pression index (g)', 'pk', 0], ['Écart au minimum ' + DISC[disc].label + ' (g)', 'em', 0]];
-    if (A) cols.push(['Angle du bras au tir (°)', 'a', 1]);
-    if (V) cols.push(['Vitesse du bras au tir (°/s)', 'v', 1]);
-    var h = '<div class="card lx-tirs"><h3>Les tirs</h3><div class="tp-tw"><table class="tp-t lx-tt"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      rows.map(function (r) { return '<tr data-t="' + r.t + '" title="Zoomer sur ce tir">' + cols.map(function (c) { return '<td>' + (c[1] === 'n' ? 'Tir ' + r.n : fmt(r[c[1]], c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') +
-      '</tbody><tfoot><tr class="avg"><td>Moyenne</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : fmt(avg(c[1]), c[2])) + '</td>'; }).join('') + '</tr>' +
-      '<tr class="mm"><td>Mini – maxi</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : mm(c[1], c[2])) + '</td>'; }).join('') + '</tr></tfoot></table></div>' +
-      '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
+    var h = tbl('Les tirs : pression de l’index', cols, '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p>');
     return h;
   }
   /* ---------- Détail du lâcher : temps pour chaque tiers du poids de détente ---------- */
@@ -266,7 +272,7 @@
     if (S.par && S.par.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Parametres »</b> : les réglages utilisés pour cet export</summary>' + tableHTML(S.par) + '</details>';
     if (S.eta && S.eta.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Etalonnage »</b></summary>' + tableHTML(S.eta) + '</details>';
     $('lx-extra').innerHTML = extra;
-    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable();
+    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras');
     view = [t[0], t[n - 1]];
     build(); redraw();
     $('lx-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -290,8 +296,9 @@
   $('lx-head').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-disc]'); if (!b) return; disc = b.dataset.disc; try { localStorage.setItem('tp-disc', disc); } catch (x) {}
     [].forEach.call(document.querySelectorAll('button[data-disc]'), function (x) { var on = x.dataset.disc === disc; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); });
-    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); redraw();
+    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras'); redraw();
   });
+  $('lx-bras').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-lacher').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-tirs').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-shots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.all) setView(-1e9, 1e9); else { var t = +b.dataset.t; setView(t - 3, t + 1.5); } });
