@@ -1,15 +1,15 @@
 /* TriggerPressure : fonctionnement hors connexion (application installable).
    À chaque modification importante du site, augmenter VERSION pour que les téléphones récupèrent la nouvelle version. */
-var VERSION = 'tp-2026-12-03j';
+var VERSION = 'tp-2026-12-03k';
 var PRECACHE = [
   "./",
   "index.html",
   "lecteur.html",
   "mentions-legales.html",
   "css/site.css?v=1",
-  "css/tp.css?v=3",
+  "css/tp.css?v=4",
   "js/tp.js?v=1",
-  "js/lecteur.js?v=6",
+  "js/lecteur.js?v=7",
   "js/xlsx.mini.min.js",
   "manifest.webmanifest",
   "img/favicon.png",
