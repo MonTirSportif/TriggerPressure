@@ -119,12 +119,12 @@
     if (hoverT != null && hoverT >= view[0] && hoverT <= view[1]) { g.strokeStyle = '#1b2430'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverT), T); g.lineTo(X(hoverT), T + ph); g.stroke(); }
     if (ch.sel) { g.fillStyle = 'rgba(15,110,140,.15)'; var a1 = Math.min(ch.sel[0], ch.sel[1]), b1 = Math.max(ch.sel[0], ch.sel[1]); g.fillRect(a1, T, b1 - a1, ph); }
     g.restore();
-    /* étiquettes des tirs : numéro, instant et durée de l'appui */
+    /* étiquettes des tirs : numéro, instant et durée du lâcher */
     g.font = '600 11px Inter, Arial, sans-serif'; g.textAlign = 'center';
     var lastX = -1e9;
     S.shots.forEach(function (s, k) {
       if (s.t < view[0] || s.t > view[1]) return;
-      var x = X(s.t), l1 = 'Tir ' + (k + 1) + ' · ' + fmt(s.t, 2) + ' s', l2 = s.d != null ? 'appui ' + fmt(s.d, 2) + ' s' : '';
+      var x = X(s.t), l1 = 'Tir ' + (k + 1) + ' · ' + fmt(s.t, 2) + ' s', l2 = s.d != null ? 'lâcher ' + fmt(s.d, 2) + ' s' : '';
       var w = Math.max(g.measureText(l1).width, g.measureText(l2).width);
       if (x - w / 2 < lastX + 4) return; lastX = x + w / 2;
       x = Math.min(Math.max(x, L + w / 2), L + pw - w / 2);
@@ -143,7 +143,7 @@
     CHARTS.forEach(function (c) {
       var left = c.left.filter(has), right = c.right.filter(has); if (!left.length && !right.length) return;
       var d = document.createElement('div'); d.className = 'card lx-chart';
-      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span><span><i class="band"></i>Durée de l’appui (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
+      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span><span><i class="band"></i>Durée du lâcher (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
       box.appendChild(d);
       var ch = { canvas: d.querySelector('canvas'), read: d.querySelector('.lx-read'), left: left, right: right, sel: null };
       charts.push(ch);
@@ -172,14 +172,14 @@
     });
     function avg(key) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN; }
     function mm(key, f) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? fmt(Math.min.apply(null, v), f) + ' – ' + fmt(Math.max.apply(null, v), f) : '–'; }
-    var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée de l’appui (s)', 'd', 2], ['Pic de pression index (g)', 'pk', 0]];
+    var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée du lâcher (s)', 'd', 2], ['Pic de pression index (g)', 'pk', 0]];
     if (A) cols.push(['Angle du bras au tir (°)', 'a', 1]);
     if (V) cols.push(['Vitesse du bras au tir (°/s)', 'v', 1]);
     var h = '<div class="card lx-tirs"><h3>Les tirs</h3><div class="tp-tw"><table class="tp-t lx-tt"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) { return '<tr data-t="' + r.t + '" title="Zoomer sur ce tir">' + cols.map(function (c) { return '<td>' + (c[1] === 'n' ? 'Tir ' + r.n : fmt(r[c[1]], c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody><tfoot><tr class="avg"><td>Moyenne</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : fmt(avg(c[1]), c[2])) + '</td>'; }).join('') + '</tr>' +
       '<tr class="mm"><td>Mini – maxi</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : mm(c[1], c[2])) + '</td>'; }).join('') + '</tr></tfoot></table></div>' +
-      '<p class="lx-read">Durée de l’appui : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Pic de pression : maximum entre le début de l’appui et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
+      '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Pic de pression : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
     return h;
   }
   /* ---------- Tableaux ---------- */
