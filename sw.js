@@ -1,10 +1,9 @@
 /* TriggerPressure : fonctionnement hors connexion (application installable).
    À chaque modification importante du site, augmenter VERSION pour que les téléphones récupèrent la nouvelle version. */
-var VERSION = 'tp-2026-12-03r';
+var VERSION = 'tp-2026-12-03s';
 var PRECACHE = [
   "./",
   "index.html",
-  "lecteur.html",
   "mentions-legales.html",
   "css/site.css?v=1",
   "css/tp.css?v=7",

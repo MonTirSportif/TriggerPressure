@@ -26,10 +26,5 @@
       "purpose": "maskable"
     }
   ],
-  "shortcuts": [
-    {
-      "name": "Lire une séance",
-      "url": "lecteur.html"
-    }
-  ]
+  "shortcuts": []
 }
