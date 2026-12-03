@@ -16,6 +16,8 @@
     tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)' };
   var CHARTS = [
     { id: 'c-index', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
+    { id: 'c-trig', title: 'Queue de détente', left: ['pression_index_g'], right: [] },
+    { id: 'c-arm', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
     { id: 'c-grip', title: 'Prise de la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
     { id: 'c-move', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
   ];
