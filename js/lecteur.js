@@ -18,7 +18,7 @@
     tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)', vitesse_pression_index_g_s: 'Variation de la pression index (g/s) : positive quand l’index appuie, négative quand il relâche', var_paume_g_s: 'Paume (g/s)', var_majeur_g_s: 'Majeur (g/s)', var_annulaire_g_s: 'Annulaire (g/s)', var_auriculaire_g_s: 'Auriculaire (g/s)' };
   var CHARTS = [
     { id: 'c-index', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
-    { id: 'c-trig', title: 'Queue de détente', left: ['pression_index_g'], right: [], thirds: true },
+    { id: 'c-trig', title: 'Queue de détente (index)', left: ['pression_index_g'], right: [], thirds: true },
     { id: 'c-dpdt', title: 'Variation de la pression de l’index (grammes par seconde)', left: ['vitesse_pression_index_g_s'], right: [] },
     { id: 'c-arm', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
     { id: 'c-grip', title: 'Prise de la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
