@@ -172,14 +172,14 @@
     });
     function avg(key) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN; }
     function mm(key, f) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? fmt(Math.min.apply(null, v), f) + ' – ' + fmt(Math.max.apply(null, v), f) : '–'; }
-    var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée du lâcher (s)', 'd', 2], ['Pic de pression index (g)', 'pk', 0]];
+    var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée du lâcher (s)', 'd', 2], ['Max pression index (g)', 'pk', 0]];
     if (A) cols.push(['Angle du bras au tir (°)', 'a', 1]);
     if (V) cols.push(['Vitesse du bras au tir (°/s)', 'v', 1]);
     var h = '<div class="card lx-tirs"><h3>Les tirs</h3><div class="tp-tw"><table class="tp-t lx-tt"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) { return '<tr data-t="' + r.t + '" title="Zoomer sur ce tir">' + cols.map(function (c) { return '<td>' + (c[1] === 'n' ? 'Tir ' + r.n : fmt(r[c[1]], c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody><tfoot><tr class="avg"><td>Moyenne</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : fmt(avg(c[1]), c[2])) + '</td>'; }).join('') + '</tr>' +
       '<tr class="mm"><td>Mini – maxi</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : mm(c[1], c[2])) + '</td>'; }).join('') + '</tr></tfoot></table></div>' +
-      '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Pic de pression : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
+      '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
     return h;
   }
   /* ---------- Tableaux ---------- */
@@ -196,7 +196,7 @@
     $('lx-out').hidden = false;
     $('lx-head').innerHTML = (S.simulated ? '<p class="lx-warn"><b>Données simulées :</b> ce fichier vient du simulateur du logiciel, pas d’un vrai tireur.</p>' : '') +
       '<h2>' + esc(S.name) + '</h2>' +
-      '<div class="lx-kpi">' + [['Durée', fmt(dur, 1) + ' s'], ['Mesures', n.toLocaleString('fr-FR')], ['Fréquence', fmt((n - 1) / dur, 0) + ' par s'], ['Repères de tir', S.shots.length], ['Pic de pression index', fmt(pk, 0) + ' g']]
+      '<div class="lx-kpi">' + [['Durée', fmt(dur, 1) + ' s'], ['Mesures', n.toLocaleString('fr-FR')], ['Fréquence', fmt((n - 1) / dur, 0) + ' par s'], ['Repères de tir', S.shots.length], ['Max pression index', fmt(pk, 0) + ' g']]
         .map(function (k) { return '<div class="card"><small>' + k[0] + '</small><b>' + k[1] + '</b></div>'; }).join('') + '</div>' +
       (S.info.length ? '<details class="lx-det"><summary>Informations de la feuille Lisez-moi</summary>' + S.info.map(function (r) { return '<p><b>' + esc(r[0]) + ' :</b> ' + esc(r[1]) + '</p>'; }).join('') + '</details>' : '');
     $('lx-shots').innerHTML = S.shots.length ? '<b>Aller au tir :</b> ' + S.shots.map(function (s, i) { return '<button type="button" class="lx-b" data-t="' + s.t + '">Tir ' + (i + 1) + ' (' + fmt(s.t, 1) + ' s)</button>'; }).join(' ') + ' <button type="button" class="lx-b ghost" data-all="1">Toute la séance</button>' : '';
