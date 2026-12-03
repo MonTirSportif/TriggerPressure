@@ -22,7 +22,7 @@
     { id: 'c-dpdt', title: 'Variation de la pression de l’index (grammes par seconde)', left: ['vitesse_pression_index_g_s'], right: [] },
     { id: 'c-arm', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
     { id: 'c-grip', title: 'Pression sur la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
-    { id: 'c-gripv', title: 'Pression sur la crosse : variation (grammes par seconde)', left: ['var_paume_g_s', 'var_majeur_g_s', 'var_annulaire_g_s', 'var_auriculaire_g_s'], right: [], zero: true },
+    { id: 'c-gripv', title: 'Variation de la pression sur la crosse (grammes par seconde)', left: ['var_paume_g_s', 'var_majeur_g_s', 'var_annulaire_g_s', 'var_auriculaire_g_s'], right: [], zero: true },
     { id: 'c-move', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
   ];
 
