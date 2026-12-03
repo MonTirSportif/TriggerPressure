@@ -60,3 +60,8 @@ pre code{background:none;padding:0;color:inherit}
 .lx-gs{font-size:.8rem;color:#0f6e8c;font-weight:600}
 .lx-leg i.thirds{height:10px;background:linear-gradient(90deg,rgba(15,110,140,.05),rgba(15,110,140,.16))}
 .lx-gh{margin:2rem 0 .8rem;padding-top:1rem;border-top:2px solid var(--acc)}.lx-grp[hidden]{display:none}
+.lx-leg i.band.ok{background:rgba(31,122,61,.35)}.lx-leg i.band.ko{background:rgba(200,50,42,.35)}
+.lx-ok{color:#1f7a3d;font-weight:600}.lx-ko{color:#c8322a;font-weight:600}.lx-tt td.l{text-align:left}
+.lx-hint{color:var(--mut);display:block;margin-top:.2rem}
+.lx-tol{margin-left:.6rem;font-size:.9rem}.lx-tol input{width:4.2rem;font:inherit;padding:.2rem .3rem;border:1px solid var(--line);border-radius:6px}
+.lx-leg i.zone{height:9px;border:1.5px dashed #1f7a3d;background:none}
