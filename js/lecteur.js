@@ -190,6 +190,36 @@
       '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
     return h;
   }
+  /* ---------- Détail du lâcher : temps pour chaque tiers du poids de détente ---------- */
+  function lacherTable() {
+    var P = S.cols.pression_index_g; if (!S.shots.length || !P) return '';
+    var T = S.cols.temps_s, W = DISC[disc].g, lv = [S.seuil, W / 3, 2 * W / 3, W];
+    function cross(i0, i1, g) {            // premier passage au-dessus de g entre i0 et i1, interpolé
+      for (var i = Math.max(1, i0); i <= i1; i++) if (P[i] >= g && P[i - 1] < g) return T[i - 1] + (g - P[i - 1]) / (P[i] - P[i - 1]) * (T[i] - T[i - 1]);
+      return (P[i0] >= g) ? T[i0] : NaN;
+    }
+    var rows = S.shots.map(function (sh, k) {
+      var i0 = idxAt(sh.a != null ? sh.a : sh.t - 2) - 1, i1 = idxAt(sh.t + 1.5);
+      if (i0 < 0) i0 = 0;
+      var c = [sh.a != null ? sh.a : cross(i0, i1, lv[0])];
+      for (var q = 1; q <= 3; q++) c.push(cross(i0, i1, lv[q]));
+      var d = [c[1] - c[0], c[2] - c[1], c[3] - c[2]];
+      return { n: k + 1, d1: d[0], d2: d[1], d3: d[2], tot: c[3] - c[0], ok: !isNaN(c[3]) };
+    });
+    function avg(key) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN; }
+    function cell(v) { return isNaN(v) ? '<span class="lx-na">non atteint</span>' : fmt(v, 2); }
+    function pct(r, key) { return (!isNaN(r[key]) && r.tot > 0) ? ' <small>(' + Math.round(r[key] / r.tot * 100) + ' %)</small>' : ''; }
+    var a1 = avg('d1'), a2 = avg('d2'), a3 = avg('d3'), at = avg('tot');
+    var hd = function (q, a, b) { return q + ' tiers<br><small>' + fmt(a, 0) + ' → ' + fmt(b, 0) + ' g</small>'; };
+    var h = '<div class="card lx-tirs"><h3>Le détail du lâcher</h3>' +
+      '<p class="lx-read" style="margin-top:0">Temps pour franchir chaque tiers du poids de détente minimum (' + DISC[disc].label + ' : ' + W + ' g), depuis le début du lâcher (' + fmt(S.seuil, 0) + ' g). Entre parenthèses : la part de chaque tiers dans la durée totale.</p>' +
+      '<div class="tp-tw"><table class="tp-t lx-tt"><thead><tr><th>Tir</th><th>' + hd('1er', S.seuil, W / 3) + '</th><th>' + hd('2e', W / 3, 2 * W / 3) + '</th><th>' + hd('3e', 2 * W / 3, W) + '</th><th>Total jusqu’à ' + W + ' g (s)</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr data-t="' + S.shots[r.n - 1].t + '" title="Zoomer sur ce tir"><td>Tir ' + r.n + '</td><td>' + cell(r.d1) + pct(r, 'd1') + '</td><td>' + cell(r.d2) + pct(r, 'd2') + '</td><td>' + cell(r.d3) + pct(r, 'd3') + '</td><td>' + cell(r.tot) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr class="avg"><td>Moyenne</td><td>' + fmt(a1, 2) + '</td><td>' + fmt(a2, 2) + '</td><td>' + fmt(a3, 2) + '</td><td>' + fmt(at, 2) + '</td></tr></tfoot></table></div>';
+    var nok = rows.filter(function (r) { return !r.ok; }).length;
+    if (nok) h += '<p class="lx-read">' + nok + ' tir' + (nok > 1 ? 's n’atteignent' : ' n’atteint') + ' pas ' + W + ' g : les tiers non franchis sont exclus des moyennes.</p>';
+    return h + '</div>';
+  }
   /* ---------- Tableaux ---------- */
   function tableHTML(r, max) {
     if (!r || r.length < 2) return '';
@@ -215,7 +245,7 @@
     if (S.par && S.par.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Parametres »</b> : les réglages utilisés pour cet export</summary>' + tableHTML(S.par) + '</details>';
     if (S.eta && S.eta.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Etalonnage »</b></summary>' + tableHTML(S.eta) + '</details>';
     $('lx-extra').innerHTML = extra;
-    $('lx-tirs').innerHTML = shotTable();
+    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable();
     view = [t[0], t[n - 1]];
     build(); redraw();
     $('lx-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -239,8 +269,9 @@
   $('lx-head').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-disc]'); if (!b) return; disc = b.dataset.disc; try { localStorage.setItem('tp-disc', disc); } catch (x) {}
     [].forEach.call(document.querySelectorAll('button[data-disc]'), function (x) { var on = x.dataset.disc === disc; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); });
-    $('lx-tirs').innerHTML = shotTable(); redraw();
+    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); redraw();
   });
+  $('lx-lacher').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-tirs').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-shots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.all) setView(-1e9, 1e9); else { var t = +b.dataset.t; setView(t - 3, t + 1.5); } });
   window.addEventListener('resize', function () { if (S) redraw(); });
