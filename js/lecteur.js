@@ -5,12 +5,26 @@
   var S = null;           // séance chargée
   var view = null;        // [t0, t1] affichés
   var charts = [];
-  var DISC = { p10: { g: 500, label: 'Pistolet 10 m' }, p25: { g: 1000, label: 'Pistolet 22 LR 25 m' } };
-  var disc = 'p10'; try { if (localStorage.getItem('tp-disc') === 'p25') disc = 'p25'; } catch (e) {}
-  var mode = 'prec'; try { if (localStorage.getItem('tp-mode') === 'vit') mode = 'vit'; } catch (e) {}
-  function judged(s) { return mode === 'prec' && s.ok != null; }
-  function anyJudged() { return mode === 'prec' && S.shots.some(function (x) { return x.ok != null; }); }
-  function bandLeg() { return anyJudged() ? '<span><i class="band ok"></i>Lâcher commencé bras sur la cible</span><span><i class="band ko"></i>Lâcher commencé trop tôt</span><span><i class="zone"></i>Zone de tir du bras (± tolérance)</span>' : '<span><i class="band"></i>Durée du lâcher (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>'; }
+  /* Disciplines séparées en précision et vitesse : le type de tir découle de la discipline choisie */
+  var DISC = {
+    p10: { g: 500, m: 'prec', label: 'Pistolet 10 m' },
+    p25p: { g: 1000, m: 'prec', label: 'Pistolet 22 LR 25 m précision' },
+    p25v: { g: 1000, m: 'vit', label: 'Pistolet 22 LR 25 m vitesse' },
+    pvo: { g: 1000, m: 'vit', label: 'Pistolet vitesse olympique 25 m' }
+  };
+  var disc = 'p10';
+  try {
+    var sd = localStorage.getItem('tp-disc');
+    if (sd === 'p25') sd = localStorage.getItem('tp-mode') === 'vit' ? 'p25v' : 'p25p';   // anciens réglages
+    if (DISC[sd]) disc = sd;
+  } catch (e) {}
+  var mode = DISC[disc].m;
+  function judged(s) { return s.ok != null; }
+  function anyJudged() { return S.shots.some(function (x) { return x.ok != null; }); }
+  /* Libellés du verdict selon le type de tir */
+  function OKL() { return mode === 'prec' ? 'Lâcher commencé bras sur la cible' : 'Appui commencé pendant la montée du bras'; }
+  function KOL() { return mode === 'prec' ? 'Lâcher commencé trop tôt' : 'Appui commencé trop tard (bras déjà en position)'; }
+  function bandLeg() { return anyJudged() ? '<span><i class="band ok"></i>' + OKL() + '</span><span><i class="band ko"></i>' + KOL() + '</span><span><i class="zone"></i>Zone de tir du bras (± tolérance)</span>' : '<span><i class="band"></i>Durée du lâcher (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>'; }
 
   var COLORS = { pression_index_g: '#c8322a', angle_bras_deg: '#7a8794', vitesse_bras_deg_s: '#0f6e8c',
     paume_g: '#6a3fb5', majeur_g: '#1f7a3d', annulaire_g: '#d06a00', auriculaire_g: '#b0285e',
@@ -90,8 +104,9 @@
     });
     return { name: fname, cols: cols, info: info, simulated: simulated, shots: shots, seuil: seuil, tirs: tirs, dep: dep, par: par, eta: eta };
   }
-  /* Tir de précision : le bras monte au-dessus de la cible puis redescend doucement.
-     Le lâcher doit commencer quand le bras est déjà revenu près de sa position de tir (à moins de « tol » degrés) et y reste. */
+  /* Précision : le bras monte au-dessus de la cible puis redescend doucement.
+     Le lâcher doit commencer quand le bras est déjà revenu près de sa position de tir (à moins de « tol » degrés) et y reste.
+     Vitesse : le bras arrive par le bas ; le tireur commence à appuyer pendant la montée, avant d'être en position de tir. */
   var tol = 1; try { var tv = parseFloat(localStorage.getItem('tp-tol')); if (tv > 0) tol = tv; } catch (e) {}
   function verdicts() {
     var T = S.cols.temps_s, AA = S.cols.angle_bras_deg;
@@ -101,8 +116,14 @@
       var ref = AA[it], j = it;
       while (j > 0 && Math.abs(AA[j - 1] - ref) <= tol && sh.t - T[j - 1] <= 5) j--;   // entrée du bras dans la zone de tir
       sh.arr = T[j]; sh.dA = AA[ia] - ref; sh.ref = ref;
-      sh.ok = sh.a >= sh.arr - 1e-9;
-      sh.why = sh.ok ? 'bras sur la cible' : 'lâcher commencé ' + fmt(sh.arr - sh.a, 2) + ' s trop tôt, bras à ' + fmt(Math.abs(sh.dA), 1) + '° ' + (sh.dA > 0 ? 'au-dessus' : 'en dessous') + ' de sa position de tir';
+      var pos = function () { return 'bras à ' + fmt(Math.abs(sh.dA), 1) + '° ' + (sh.dA > 0 ? 'au-dessus' : 'en dessous') + ' de sa position de tir'; };
+      if (mode === 'prec') {
+        sh.ok = sh.a >= sh.arr - 1e-9;
+        sh.why = sh.ok ? 'bras sur la cible' : 'lâcher commencé ' + fmt(sh.arr - sh.a, 2) + ' s trop tôt, ' + pos();
+      } else {
+        sh.ok = sh.a < sh.arr - 1e-9;
+        sh.why = sh.ok ? 'appui commencé ' + fmt(sh.arr - sh.a, 2) + ' s avant la position de tir, ' + pos() : 'appui commencé ' + fmt(sh.a - sh.arr, 2) + ' s après l’arrivée en position : temps perdu';
+      }
     });
   }
   function has(c) { var a = S.cols[c]; if (!a) return false; for (var i = 0; i < a.length; i++) if (!isNaN(a[i])) return true; return false; }
@@ -158,7 +179,7 @@
     }
     /* zone de tir du bras (position au tir ± tolérance), depuis l'entrée du bras dans la zone */
     var axA = ch.left.indexOf('angle_bras_deg') >= 0 ? yl : ch.right.indexOf('angle_bras_deg') >= 0 ? yr : null;
-    if (axA && mode === 'prec') S.shots.forEach(function (s) {
+    if (axA) S.shots.forEach(function (s) {
       if (s.ref == null || s.t < view[0] || s.arr > view[1]) return;
       var x0 = X(Math.min(s.arr, s.a)), x1 = X(s.t), ya = Y(s.ref + tol, axA), yb = Y(s.ref - tol, axA);
       g.strokeStyle = '#1f7a3d'; g.lineWidth = 1.2; g.setLineDash([2, 3]); g.strokeRect(x0, ya, x1 - x0, yb - ya); g.setLineDash([]);
@@ -220,10 +241,10 @@
   /* ---------- Graphique spécifique : début du lâcher et position du bras, tous les tirs superposés ---------- */
   function specCard() {
     var box = $('lx-spec'); if (!box) return;
-    if (mode !== 'prec' || !S.shots.some(function (x) { return x.ref != null; })) { box.innerHTML = ''; return; }
-    box.innerHTML = '<div class="card lx-chart"><h3>Début du lâcher et position du bras (précision)</h3>' +
-      '<div class="lx-leg"><span><i class="zone"></i>Zone de tir : position du bras au tir ± ' + fmt(tol, 1) + '°</span><span><i style="background:#9aa5b1"></i>Bras avant le lâcher</span><span><i style="background:#1f7a3d"></i>Lâcher commencé bras sur la cible</span><span><i style="background:#c8322a"></i>Lâcher commencé trop tôt</span><span><b style="color:#1b2430">●</b> début du lâcher</span></div>' +
-      '<p class="lx-read" style="margin-top:0"><b>' + (function () { var j = S.shots.filter(function (x) { return x.ok != null; }); return j.filter(function (x) { return x.ok; }).length + ' / ' + j.length; })() + ' lâchers commencés bras sur la cible</b></p><canvas></canvas><p class="lx-read">Tous les tirs superposés, alignés sur l’instant du tir (0 s). En hauteur : l’écart du bras par rapport à sa position au moment du tir (positif = au-dessus). Le lâcher est bon quand il commence dans la zone de tir et que la courbe y reste jusqu’au tir.</p></div>';
+    if (!S.shots.some(function (x) { return x.ref != null; })) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="card lx-chart"><h3>Début du lâcher et position du bras (' + (mode === 'prec' ? 'précision' : 'vitesse') + ')</h3>' +
+      '<div class="lx-leg"><span><i class="zone"></i>Zone de tir : position du bras au tir ± ' + fmt(tol, 1) + '°</span><span><i style="background:#9aa5b1"></i>Bras avant le lâcher</span><span><i style="background:#1f7a3d"></i>' + OKL() + '</span><span><i style="background:#c8322a"></i>' + KOL() + '</span><span><b style="color:#1b2430">●</b> début du lâcher</span></div>' +
+      '<p class="lx-read" style="margin-top:0"><b>' + (function () { var j = S.shots.filter(function (x) { return x.ok != null; }); return j.filter(function (x) { return x.ok; }).length + ' / ' + j.length; })() + '' + (mode === 'prec' ? ' lâchers commencés bras sur la cible' : ' appuis commencés pendant la montée du bras') + '</b></p><canvas></canvas><p class="lx-read">Tous les tirs superposés, alignés sur l’instant du tir (0 s). En hauteur : l’écart du bras par rapport à sa position au moment du tir (positif = au-dessus). ' + (mode === 'prec' ? 'Le bras arrive par le haut. Le lâcher est bon quand il commence dans la zone de tir et que la courbe y reste jusqu’au tir.' : 'Le bras arrive par le bas. L’appui est bon quand il commence pendant la montée, avant que la courbe n’entre dans la zone de tir.') + '</p></div>';
     drawSpec();
   }
   function drawSpec() {
@@ -257,6 +278,10 @@
     });
     g.restore();
   }
+  function discRow(m, title, extra) {
+    return '<div class="lx-disc lx-fam' + (mode === m ? ' on' : '') + '" role="group" aria-label="Disciplines de ' + title.toLowerCase() + '"><b>' + title + ' :</b> ' +
+      Object.keys(DISC).filter(function (k) { return DISC[k].m === m; }).map(function (k) { return '<button type="button" class="lx-b' + (k === disc ? '' : ' ghost') + '" data-disc="' + k + '" aria-pressed="' + (k === disc) + '">' + DISC[k].label + ' (' + DISC[k].g + ' g)</button>'; }).join(' ') + extra + '</div>';
+  }
   /* ---------- Tableau des tirs ---------- */
   function shotTable(kind) {
     if (!S.shots.length) return '';
@@ -268,7 +293,7 @@
     });
     function avg(key) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN; }
     function mm(key, f) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? fmt(Math.min.apply(null, v), f) + ' – ' + fmt(Math.max.apply(null, v), f) : '–'; }
-    function okCount() { var j = rows.filter(function (r) { return r.vok != null; }), o = j.filter(function (r) { return r.vok; }).length; return j.length ? o + ' / ' + j.length + ' bras sur la cible' : ''; }
+    function okCount() { var j = rows.filter(function (r) { return r.vok != null; }), o = j.filter(function (r) { return r.vok; }).length; return j.length ? o + ' / ' + j.length + (mode === 'prec' ? ' bras sur la cible' : ' appuis pendant la montée') : ''; }
     function tbl(title, cols, foot) {
       return '<div class="card lx-tirs"><h3>' + title + '</h3><div class="tp-tw"><table class="tp-t lx-tt"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
         rows.map(function (r) { return '<tr data-t="' + r.t + '" title="Zoomer sur ce tir">' + cols.map(function (c) { return '<td' + (c[1] === 'vd' ? ' class="l"' : '') + '>' + (c[1] === 'n' ? 'Tir ' + r.n : c[1] === 'vd' ? r.vd : fmt(r[c[1]], c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') +
@@ -331,8 +356,8 @@
     $('lx-out').hidden = false;
     $('lx-head').innerHTML = (S.simulated ? '<p class="lx-warn"><b>Données simulées :</b> ce fichier vient du simulateur du logiciel, pas d’un vrai tireur.</p>' : '') +
       '<h2>' + esc(S.name) + '</h2>' +
-      '<p class="lx-disc" role="group" aria-label="Discipline"><b>Discipline :</b> ' + Object.keys(DISC).map(function (k) { return '<button type="button" class="lx-b' + (k === disc ? '' : ' ghost') + '" data-disc="' + k + '" aria-pressed="' + (k === disc) + '">' + DISC[k].label + ' (' + DISC[k].g + ' g)</button>'; }).join(' ') + '</p>' +
-      '<p class="lx-disc" role="group" aria-label="Type de tir"><b>Type de tir :</b> ' + [['prec', 'Précision'], ['vit', 'Vitesse']].map(function (m) { return '<button type="button" class="lx-b' + (m[0] === mode ? '' : ' ghost') + '" data-mode="' + m[0] + '" aria-pressed="' + (m[0] === mode) + '">' + m[1] + '</button>'; }).join(' ') + ' <label class="lx-tol">Tolérance <input type="number" id="lx-tol" min="0.2" max="5" step="0.1" value="' + tol + '"> °</label>' + ' <small class="lx-hint">En précision, le bras monte au-dessus de la cible puis redescend doucement : le lâcher doit commencer au dernier moment, quand le bras est revenu à moins de la tolérance de sa position de tir. Vert si c’est le cas, rouge sinon.</small></p>' +
+      discRow('prec', 'Précision', ' <label class="lx-tol">Tolérance du bras <input type="number" id="lx-tol" min="0.2" max="5" step="0.1" value="' + tol + '"> °</label> <small class="lx-hint">Le bras monte au-dessus de la cible puis redescend doucement : le lâcher doit commencer au dernier moment, quand le bras est revenu à moins de la tolérance de sa position de tir. Vert si c’est le cas, rouge sinon.</small>') +
+      discRow('vit', 'Vitesse', ' <small class="lx-hint">Le bras arrive par le bas et le tireur commence à appuyer pendant la montée, avant d’être en position de tir : vert si c’est le cas, rouge si l’appui ne commence qu’une fois le bras en position. Même tolérance que la précision.</small>') +
       '<div class="lx-kpi">' + [['Durée', fmt(dur, 1) + ' s'], ['Mesures', n.toLocaleString('fr-FR')], ['Fréquence', fmt((n - 1) / dur, 0) + ' par s'], ['Repères de tir', S.shots.length], ['Max pression index', fmt(pk, 0) + ' g']]
         .map(function (k) { return '<div class="card"><small>' + k[0] + '</small><b>' + k[1] + '</b></div>'; }).join('') + '</div>' +
       (S.info.length ? '<details class="lx-det"><summary>Informations de la feuille Lisez-moi</summary>' + S.info.map(function (r) { return '<p><b>' + esc(r[0]) + ' :</b> ' + esc(r[1]) + '</p>'; }).join('') + '</details>' : '');
@@ -366,11 +391,10 @@
   ['dragleave', 'drop'].forEach(function (e) { dz.addEventListener(e, function (ev) { ev.preventDefault(); dz.classList.remove('over'); }); });
   dz.addEventListener('drop', function (ev) { readFile(ev.dataTransfer.files[0]); });
   $('lx-head').addEventListener('click', function (e) {
-    var bm = e.target.closest('button[data-mode]');
-    if (bm) { mode = bm.dataset.mode; try { localStorage.setItem('tp-mode', mode); } catch (x) {} [].forEach.call(document.querySelectorAll('button[data-mode]'), function (x) { var on = x.dataset.mode === mode; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); }); $('lx-tirs').innerHTML = shotTable(); build(); specCard(); redraw(); return; }
-    var b = e.target.closest('button[data-disc]'); if (!b) return; disc = b.dataset.disc; try { localStorage.setItem('tp-disc', disc); } catch (x) {}
+    var b = e.target.closest('button[data-disc]'); if (!b) return; disc = b.dataset.disc; mode = DISC[disc].m; verdicts(); try { localStorage.setItem('tp-disc', disc); localStorage.setItem('tp-mode', mode); } catch (x) {}
+    [].forEach.call(document.querySelectorAll('.lx-fam'), function (x) { x.classList.toggle('on', !!x.querySelector('button[data-disc="' + disc + '"]')); });
     [].forEach.call(document.querySelectorAll('button[data-disc]'), function (x) { var on = x.dataset.disc === disc; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); });
-    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras'); redraw();
+    $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras'); build(); specCard(); redraw();
   });
   $('lx-head').addEventListener('change', function (e) { if (e.target.id !== 'lx-tol') return; var v = parseFloat(String(e.target.value).replace(',', '.')); if (!(v > 0)) return; tol = v; try { localStorage.setItem('tp-tol', v); } catch (x) {} verdicts(); $('lx-tirs').innerHTML = shotTable(); build(); specCard(); redraw(); });
   $('lx-bras').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
