@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le principe – TriggerPressure</title>
+<meta name="description" content="Ce que TriggerPressure cherche à observer : l’appui de l’index pendant la montée du bras, une prise de crosse constante, les mouvements du bras et de la tête.">
+
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e9ecf0">
+<meta name="apple-mobile-web-app-title" content="TriggerPressure">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Le principe – TriggerPressure">
+<meta property="og:description" content="Ce que TriggerPressure cherche à observer : l’appui de l’index pendant la montée du bras, une prise de crosse constante, les mouvements du bras et de la tête.">
+<meta property="og:locale" content="fr_FR">
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=1">
+<link rel="stylesheet" href="css/tp.css?v=1">
+</head>
+<body>
+<header><div class="bar"><a class="logo" href="index.html" aria-label="TriggerPressure — accueil"><svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0f6e8c"/><circle cx="20" cy="20" r="14" fill="#fff"/><circle cx="20" cy="20" r="9.5" fill="#0f6e8c"/><circle cx="20" cy="20" r="5" fill="#fff"/><circle cx="20" cy="20" r="2.4" fill="#f2a33a"/></svg><span>Trigger<span>Pressure</span></span></a>
+<nav id="nav"><a href="index.html">Accueil</a><a href="lecteur.html">Lire une séance</a><a href="principe.html" class="on">Principe</a><a href="materiel.html">Matériel</a><a href="mesures.html">Mesures</a><a href="etalonnage.html">Étalonnage</a><a href="logiciel.html">Logiciel</a><a href="donnees.html">Fichier Excel</a></nav></div></header>
+<main class="view on" style="--acc:#0f6e8c">
+<div class="theme-head"><div class="kicker">Comprendre</div><h1>Le principe</h1><p class="lead">Ce que l’on cherche à voir au départ du coup, et pourquoi il faut le mesurer.</p></div><section id="appui" class="first"><div class="kicker">Le départ du coup</div><h2>Appuyer pendant que le bras monte</h2><p>Le geste observé est celui-ci : le tireur lève le bras vers la cible. Commence-t-il à appuyer sur la queue de détente <b>pendant la montée du bras</b>, ou seulement <b>une fois arrivé</b> sur la cible ?</p><p>Superposer la courbe de pression de l’index et la vitesse du bras permet de le voir : si la pression monte déjà quand le bras est encore en mouvement, l’appui est anticipé ; si elle ne décolle qu’après l’arrêt du bras, l’appui est tardif. Le tireur qui attend d’être « arrivé » pour appuyer allonge sa tenue et a tendance à forcer le départ.</p></section>
+<section id="prise"><div class="kicker">La crosse</div><h2>Une prise qui reste constante</h2><p>La pression des doigts sur la crosse doit rester la même pendant la visée et au départ du coup. Quatre capteurs suivent la paume, le majeur, l’annulaire et l’auriculaire : une courbe qui ondule ou qui monte juste avant le coup trahit une prise qui varie, souvent liée à un appui de l’index qui « entraîne » les autres doigts.</p></section>
+<section id="mouv"><div class="kicker">Les mouvements</div><h2>Le bras et la tête</h2><p>Le capteur de mouvement du bras donne l’angle de montée et sa vitesse, mais aussi les déplacements latéraux : en tir sur plusieurs cibles, le logiciel découpe automatiquement chaque passage d’une cible à l’autre (début, durée, amplitude, sens, vitesse maximale).</p><p>Le module de tête mesure l’inclinaison avant/arrière, sur le côté et la rotation : une tête qui bouge au moment du coup change la visée.</p></section>
+<section id="lecture"><div class="kicker">La lecture</div><h2>Des données, pas des verdicts</h2><p>Le logiciel ne classe pas les tirs : il enregistre et affiche. C’est l’entraîneur qui interprète, avec ce qu’il connaît du tireur. Les grammes sont précis pour <b>comparer</b> des tirs entre eux ; leur valeur absolue dépend de l’étalonnage et de la position du capteur sur le doigt.</p></section>
+
+<nav class="tp-pn" aria-label="Pages voisines"><a href="lecteur.html"><small>← Page précédente</small><b>Lire une séance</b></a><a class="nx" href="materiel.html"><small>Page suivante →</small><b>Matériel</b></a></nav></main>
+<footer><p><b>TriggerPressure</b> — capteurs de pression et de mouvement pour le tir au pistolet. Projet en cours de développement.</p><p class="foot-links"><a href="lecteur.html">Lire une séance</a> · <a href="principe.html">Principe</a> · <a href="materiel.html">Matériel</a> · <a href="mesures.html">Mesures</a> · <a href="etalonnage.html">Étalonnage</a> · <a href="logiciel.html">Logiciel</a> · <a href="donnees.html">Fichier Excel</a> · <a href="mentions-legales.html">Mentions légales et confidentialité</a></p></footer>
+<script src="js/tp.js?v=1" defer></script>
+</body>
+</html>

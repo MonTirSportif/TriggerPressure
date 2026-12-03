@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les mesures – TriggerPressure</title>
+<meta name="description" content="Comment TriggerPressure mesure : valeurs brutes de 0 à 4095, tare, étalonnage et grammes pour la pression ; accéléromètre et gyroscope pour les angles.">
+
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e9ecf0">
+<meta name="apple-mobile-web-app-title" content="TriggerPressure">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Les mesures – TriggerPressure">
+<meta property="og:description" content="Comment TriggerPressure mesure : valeurs brutes de 0 à 4095, tare, étalonnage et grammes pour la pression ; accéléromètre et gyroscope pour les angles.">
+<meta property="og:locale" content="fr_FR">
+<link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css?v=1">
+<link rel="stylesheet" href="css/tp.css?v=1">
+</head>
+<body>
+<header><div class="bar"><a class="logo" href="index.html" aria-label="TriggerPressure — accueil"><svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0f6e8c"/><circle cx="20" cy="20" r="14" fill="#fff"/><circle cx="20" cy="20" r="9.5" fill="#0f6e8c"/><circle cx="20" cy="20" r="5" fill="#fff"/><circle cx="20" cy="20" r="2.4" fill="#f2a33a"/></svg><span>Trigger<span>Pressure</span></span></a>
+<nav id="nav"><a href="index.html">Accueil</a><a href="lecteur.html">Lire une séance</a><a href="principe.html">Principe</a><a href="materiel.html">Matériel</a><a href="mesures.html" class="on">Mesures</a><a href="etalonnage.html">Étalonnage</a><a href="logiciel.html">Logiciel</a><a href="donnees.html">Fichier Excel</a></nav></div></header>
+<main class="view on" style="--acc:#0f6e8c">
+<div class="theme-head"><div class="kicker">Comprendre les chiffres</div><h1>Les mesures</h1><p class="lead">Des valeurs brutes de la carte aux grammes et aux degrés.</p></div><section id="index" class="first"><div class="kicker">La pression</div><h2>De la valeur brute aux grammes</h2><ol><li><b>Le capteur</b> : plus on appuie, plus sa résistance baisse et plus la tension sur l’entrée de la carte monte. La relation n’est pas linéaire.</li><li><b>La carte</b> convertit la tension en un nombre entier de <b>0 à 4095</b> (12 bits, jusqu’à environ 3,1 V). Elle fait une lecture « à vide », puis la moyenne de 4 lectures.</li><li><b>Le logiciel</b> lisse sur les 3 dernières valeurs, retire la <b>tare</b> (la valeur au repos, sans appui) et obtient l’<b>écart</b>.</li><li>Il convertit l’écart en <b>grammes</b> avec la courbe d’étalonnage enregistrée dans la carte : interpolation en ligne droite entre deux points, plafonnée et signalée au-delà du dernier point. Sans étalonnage, une valeur approximative (écart × 0,33 g).</li></ol><p>Ordres de grandeur, à titre d’exemple : au repos, une valeur brute de 35 à 45 avec quelques points de bruit ; un appui léger (50 g), un écart d’environ 400 ; au départ du coup, un écart de l’ordre de 2 000.</p><p><a class="tp-cta ghost" href="docs/TriggerPressure_exemple_pression_index.xlsx" download>Télécharger le fichier d’exemple (Excel)</a> : un tir de 3 s, chaque étape du calcul en formule.</p></section>
+<section id="mouv"><div class="kicker">Les mouvements</div><h2>Accéléromètre et gyroscope</h2><p>Les capteurs de mouvement envoient des valeurs brutes sur 16 bits, converties par le logiciel :</p><div class="tp-tw"><table class="tp-t"><thead><tr><th>Mesure</th><th>Plage</th><th>Conversion</th></tr></thead><tbody><tr><td>Accélération</td><td>± 4 g</td><td>8 192 points = 1 g</td></tr><tr><td>Vitesse de rotation</td><td>± 500 °/s</td><td>65,5 points = 1 °/s</td></tr></tbody></table></div><ul class="check"><li><b>Angle du bras</b> : 0° = bras à l’horizontale (après le « zéro du bras »), positif = bras levé. Sa vitesse est la pente de l’angle sur 0,2 s.</li><li><b>Angle latéral du bras</b> : rotation autour de la verticale, positif vers la droite. Calculé à partir du gyroscope, il <b>dérive lentement</b> (pas de boussole) : refaites le zéro au début de chaque série.</li><li><b>Tête</b> : inclinaison avant/arrière, sur le côté et rotation, depuis le « zéro tête » (tête droite). La rotation dérive aussi lentement.</li></ul></section>
+<section id="format"><div class="kicker">Pour les curieux</div><h2>Ce que la carte envoie au logiciel</h2><p>Une ligne de texte par mesure, sur le câble USB :</p><div class="tp-tw"><table class="tp-t"><thead><tr><th>Ligne</th><th>Contenu</th></tr></thead><tbody><tr><td><code>S,temps_ms,adc0…adc4,accX,accY,accZ,gyroX,gyroY,gyroZ</code></td><td>Les 5 pressions brutes (index, paume, majeur, annulaire, auriculaire) et le capteur du bras</td></tr><tr><td><code>C,1,ref,n,écart1,poids1,…,k0…k4</code></td><td>L’étalonnage enregistré dans la carte, toutes les 2 secondes (« C,0 » : aucun)</td></tr><tr><td><code>H,temps_ms,ms_tete,numéro,puce,acc…,gyro…</code></td><td>Une mesure du module de tête, reçue par radio</td></tr></tbody></table></div></section>
+
+<nav class="tp-pn" aria-label="Pages voisines"><a href="materiel.html"><small>← Page précédente</small><b>Matériel</b></a><a class="nx" href="etalonnage.html"><small>Page suivante →</small><b>Étalonnage</b></a></nav></main>
+<footer><p><b>TriggerPressure</b> — capteurs de pression et de mouvement pour le tir au pistolet. Projet en cours de développement.</p><p class="foot-links"><a href="lecteur.html">Lire une séance</a> · <a href="principe.html">Principe</a> · <a href="materiel.html">Matériel</a> · <a href="mesures.html">Mesures</a> · <a href="etalonnage.html">Étalonnage</a> · <a href="logiciel.html">Logiciel</a> · <a href="donnees.html">Fichier Excel</a> · <a href="mentions-legales.html">Mentions légales et confidentialité</a></p></footer>
+<script src="js/tp.js?v=1" defer></script>
+</body>
+</html>

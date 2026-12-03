@@ -1,0 +1,183 @@
+/* TriggerPressure – lecteur de fichier de séance (.xlsx). Tout se passe dans le navigateur : le fichier n'est envoyé nulle part. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var S = null;           // séance chargée
+  var view = null;        // [t0, t1] affichés
+  var charts = [];
+
+  var COLORS = { pression_index_g: '#c8322a', angle_bras_deg: '#7a8794', vitesse_bras_deg_s: '#0f6e8c',
+    paume_g: '#6a3fb5', majeur_g: '#1f7a3d', annulaire_g: '#d06a00', auriculaire_g: '#b0285e',
+    bras_lateral_deg: '#0f6e8c', vitesse_laterale_bras_deg_s: '#7fb7c9',
+    tete_avant_arriere_deg: '#c8322a', tete_cote_deg: '#1f7a3d', tete_rotation_deg: '#6a3fb5' };
+  var LABELS = { pression_index_g: 'Pression index (g)', angle_bras_deg: 'Angle du bras (°)', vitesse_bras_deg_s: 'Vitesse du bras (°/s)',
+    paume_g: 'Paume (g)', majeur_g: 'Majeur (g)', annulaire_g: 'Annulaire (g)', auriculaire_g: 'Auriculaire (g)',
+    bras_lateral_deg: 'Bras latéral (°)', vitesse_laterale_bras_deg_s: 'Vitesse latérale (°/s)',
+    tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)' };
+  var CHARTS = [
+    { id: 'c-index', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
+    { id: 'c-grip', title: 'Prise de la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
+    { id: 'c-move', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
+  ];
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(v) { if (v === '' || v == null) return NaN; if (typeof v === 'number') return v; var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? NaN : n; }
+  function fmt(v, d) { return isNaN(v) ? '–' : v.toFixed(d == null ? 1 : d).replace('.', ','); }
+  function msg(t, err) { var m = $('lx-msg'); m.textContent = t; m.className = 'lx-msg' + (err ? ' err' : ''); }
+
+  /* ---------- Lecture du fichier ---------- */
+  function rows(wb, name) {
+    var key = wb.SheetNames.filter(function (n) { return n.toLowerCase() === name.toLowerCase(); })[0];
+    if (!key) return null;
+    return XLSX.utils.sheet_to_json(wb.Sheets[key], { header: 1, defval: '', raw: true });
+  }
+  function parse(buf, fname) {
+    var wb = XLSX.read(buf, { type: 'array' });
+    var mes = rows(wb, 'Mesures');
+    if (!mes || mes.length < 3) throw new Error('Ce fichier ne contient pas de feuille « Mesures » : ce n’est pas un export de séance TriggerPressure.');
+    var head = mes[0].map(function (h) { return String(h).trim(); });
+    var it = head.indexOf('temps_s');
+    if (it < 0) throw new Error('La feuille « Mesures » n’a pas de colonne temps_s.');
+    var cols = {};
+    head.forEach(function (h, j) { if (h) cols[h] = []; });
+    for (var i = 1; i < mes.length; i++) {
+      var r = mes[i]; if (r[it] === '' || r[it] == null) continue;
+      head.forEach(function (h, j) { if (h) cols[h].push(h === 'hors_etalonnage' ? r[j] : num(r[j])); });
+    }
+    var info = [], simulated = false;
+    var lis = rows(wb, 'Lisez-moi') || [];
+    lis.forEach(function (r) {
+      var a = String(r[0] || '').trim(), c = String(r[2] == null ? '' : r[2]).trim(), u = String(r[1] || '').trim();
+      if (/^attention$/i.test(a) && /simul/i.test(c)) simulated = true;
+      if (/^(date|source|durée|nombre de mesures|fréquence|nombre de tirs|verdicts|pression moyenne)/i.test(a) && c) info.push([a, c + (u && u !== '' ? ' ' + u : '')]);
+    });
+    var shots = [];
+    var mark = cols.repere_tir || cols.tir;
+    if (mark) mark.forEach(function (v, i) { if (v === 1) shots.push({ t: cols.temps_s[i] }); });
+    var tirs = rows(wb, 'Tirs'), dep = rows(wb, 'Deplacements'), par = rows(wb, 'Parametres'), eta = rows(wb, 'Etalonnage');
+    if (tirs && tirs.length > 1) {
+      var ti = tirs[0].indexOf('t_depart_s');
+      if (ti >= 0) shots = tirs.slice(1).filter(function (r) { return r[ti] !== ''; }).map(function (r) { return { t: num(r[ti]) }; });
+    }
+    return { name: fname, cols: cols, info: info, simulated: simulated, shots: shots, tirs: tirs, dep: dep, par: par, eta: eta };
+  }
+  function has(c) { var a = S.cols[c]; if (!a) return false; for (var i = 0; i < a.length; i++) if (!isNaN(a[i])) return true; return false; }
+
+  /* ---------- Graphiques ---------- */
+  function idxAt(t) { var a = S.cols.temps_s, lo = 0, hi = a.length - 1; while (lo < hi) { var m = (lo + hi) >> 1; if (a[m] < t) lo = m + 1; else hi = m; } return lo; }
+  function range(keys, i0, i1) {
+    var mn = Infinity, mx = -Infinity;
+    keys.forEach(function (k) { var a = S.cols[k]; for (var i = i0; i <= i1; i++) { var v = a[i]; if (!isNaN(v)) { if (v < mn) mn = v; if (v > mx) mx = v; } } });
+    if (mn === Infinity) return [0, 1];
+    if (mn === mx) { mn -= 1; mx += 1; }
+    var p = (mx - mn) * 0.06; return [mn - p, mx + p];
+  }
+  function ticks(a, b, n) {
+    var step = Math.pow(10, Math.floor(Math.log10((b - a) / n))), e = (b - a) / n / step;
+    step *= e >= 5 ? 5 : e >= 2 ? 2 : 1;
+    var out = []; for (var v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
+  }
+  function draw(ch, hoverT) {
+    var cv = ch.canvas, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var L = 52, R = ch.right.length ? 52 : 14, T = 10, B = 26, pw = W - L - R, ph = H - T - B;
+    var i0 = idxAt(view[0]), i1 = Math.min(S.cols.temps_s.length - 1, idxAt(view[1]));
+    var yl = range(ch.left, i0, i1), yr = ch.right.length ? range(ch.right, i0, i1) : null;
+    var X = function (t) { return L + (t - view[0]) / (view[1] - view[0]) * pw; };
+    var Y = function (v, r) { return T + ph - (v - r[0]) / (r[1] - r[0]) * ph; };
+    g.font = '11px Inter, Arial, sans-serif'; g.fillStyle = '#5a6676'; g.strokeStyle = '#d5dbe3'; g.lineWidth = 1;
+    ticks(yl[0], yl[1], 5).forEach(function (v) { var y = Math.round(Y(v, yl)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.textAlign = 'right'; g.fillText(String(v).replace('.', ','), L - 6, y + 4); });
+    if (yr) ticks(yr[0], yr[1], 5).forEach(function (v) { g.textAlign = 'left'; g.fillText(String(v).replace('.', ','), L + pw + 6, Y(v, yr) + 4); });
+    ticks(view[0], view[1], 8).forEach(function (t) { g.textAlign = 'center'; g.fillText(String(t).replace('.', ',') + ' s', X(t), H - 8); });
+    g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
+    S.shots.forEach(function (s) { if (s.t < view[0] || s.t > view[1]) return; g.strokeStyle = '#f2a33a'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(s.t), T); g.lineTo(X(s.t), T + ph); g.stroke(); g.setLineDash([]); });
+    var step = Math.max(1, Math.floor((i1 - i0) / (pw * 2)));
+    [[ch.left, yl], [ch.right, yr]].forEach(function (p) {
+      p[0].forEach(function (k) {
+        var a = S.cols[k], t = S.cols.temps_s; g.strokeStyle = COLORS[k] || '#333'; g.lineWidth = k === 'angle_bras_deg' ? 1.2 : 1.8; g.beginPath(); var pen = false;
+        for (var i = i0; i <= i1; i += step) { var v = a[i]; if (isNaN(v)) { pen = false; continue; } var x = X(t[i]), y = Y(v, p[1]); if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; } }
+        g.stroke();
+      });
+    });
+    if (hoverT != null && hoverT >= view[0] && hoverT <= view[1]) { g.strokeStyle = '#1b2430'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverT), T); g.lineTo(X(hoverT), T + ph); g.stroke(); }
+    if (ch.sel) { g.fillStyle = 'rgba(15,110,140,.15)'; var a1 = Math.min(ch.sel[0], ch.sel[1]), b1 = Math.max(ch.sel[0], ch.sel[1]); g.fillRect(a1, T, b1 - a1, ph); }
+    g.restore();
+    ch.geo = { L: L, pw: pw };
+    var rd = ch.read;
+    if (hoverT != null) { var j = idxAt(hoverT); rd.innerHTML = '<b>' + fmt(S.cols.temps_s[j], 2) + ' s</b> · ' + ch.left.concat(ch.right).map(function (k) { return '<span style="color:' + COLORS[k] + '">' + LABELS[k].replace(/ \(.*/, '') + ' ' + fmt(S.cols[k][j], 1) + '</span>'; }).join(' · '); }
+    else rd.textContent = 'Survolez le graphique pour lire les valeurs. Glissez pour zoomer, double-cliquez pour tout revoir.';
+  }
+  function redraw(h) { charts.forEach(function (c) { draw(c, h); }); $('lx-view').textContent = 'Affiché : ' + fmt(view[0], 2) + ' s à ' + fmt(view[1], 2) + ' s'; }
+  function tAt(ch, e) { var r = ch.canvas.getBoundingClientRect(), x = e.clientX - r.left; return view[0] + (x - ch.geo.L) / ch.geo.pw * (view[1] - view[0]); }
+  function setView(a, b) { var t = S.cols.temps_s, mn = t[0], mx = t[t.length - 1]; a = Math.max(mn, a); b = Math.min(mx, b); if (b - a < 0.2) return; view = [a, b]; redraw(); }
+  function build() {
+    var box = $('lx-charts'); box.innerHTML = ''; charts = [];
+    CHARTS.forEach(function (c) {
+      var left = c.left.filter(has), right = c.right.filter(has); if (!left.length && !right.length) return;
+      var d = document.createElement('div'); d.className = 'card lx-chart';
+      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
+      box.appendChild(d);
+      var ch = { canvas: d.querySelector('canvas'), read: d.querySelector('.lx-read'), left: left, right: right, sel: null };
+      charts.push(ch);
+      var down = null;
+      ch.canvas.addEventListener('mousemove', function (e) { if (down != null) { var r = ch.canvas.getBoundingClientRect(); ch.sel = [down, e.clientX - r.left]; } redraw(tAt(ch, e)); });
+      ch.canvas.addEventListener('mouseleave', function () { redraw(); });
+      ch.canvas.addEventListener('mousedown', function (e) { var r = ch.canvas.getBoundingClientRect(); down = e.clientX - r.left; });
+      window.addEventListener('mouseup', function (e) {
+        if (down == null) return; var r = ch.canvas.getBoundingClientRect(), up = e.clientX - r.left;
+        if (Math.abs(up - down) > 8) { var a = view[0] + (Math.min(up, down) - ch.geo.L) / ch.geo.pw * (view[1] - view[0]), b = view[0] + (Math.max(up, down) - ch.geo.L) / ch.geo.pw * (view[1] - view[0]); ch.sel = null; down = null; setView(a, b); }
+        else { ch.sel = null; down = null; redraw(); }
+      });
+      ch.canvas.addEventListener('dblclick', function () { setView(-1e9, 1e9); });
+      ch.canvas.addEventListener('touchmove', function (e) { var tt = e.touches[0]; redraw(tAt(ch, tt)); e.preventDefault(); }, { passive: false });
+    });
+  }
+
+  /* ---------- Tableaux ---------- */
+  function tableHTML(r, max) {
+    if (!r || r.length < 2) return '';
+    var w = r[0].length; while (w > 0 && r.every(function (x) { return x[w - 1] === ''; })) w--;
+    var body = r.slice(1).filter(function (x) { return x.some(function (c) { return c !== ''; }); }).slice(0, max || 500);
+    return '<div class="tp-tw"><table class="tp-t"><thead><tr>' + r[0].slice(0, w).map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      body.map(function (x) { return '<tr>' + x.slice(0, w).map(function (c) { return '<td>' + esc(typeof c === 'number' ? String(Math.round(c * 1000) / 1000).replace('.', ',') : c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function show() {
+    var t = S.cols.temps_s, n = t.length, dur = t[n - 1] - t[0];
+    var pk = -Infinity; (S.cols.pression_index_g || []).forEach(function (v) { if (v > pk) pk = v; });
+    $('lx-out').hidden = false;
+    $('lx-head').innerHTML = (S.simulated ? '<p class="lx-warn"><b>Données simulées :</b> ce fichier vient du simulateur du logiciel, pas d’un vrai tireur.</p>' : '') +
+      '<h2>' + esc(S.name) + '</h2>' +
+      '<div class="lx-kpi">' + [['Durée', fmt(dur, 1) + ' s'], ['Mesures', n.toLocaleString('fr-FR')], ['Fréquence', fmt((n - 1) / dur, 0) + ' par s'], ['Repères de tir', S.shots.length], ['Pic de pression index', fmt(pk, 0) + ' g']]
+        .map(function (k) { return '<div class="card"><small>' + k[0] + '</small><b>' + k[1] + '</b></div>'; }).join('') + '</div>' +
+      (S.info.length ? '<details class="lx-det"><summary>Informations de la feuille Lisez-moi</summary>' + S.info.map(function (r) { return '<p><b>' + esc(r[0]) + ' :</b> ' + esc(r[1]) + '</p>'; }).join('') + '</details>' : '');
+    $('lx-shots').innerHTML = S.shots.length ? '<b>Aller au tir :</b> ' + S.shots.map(function (s, i) { return '<button type="button" class="lx-b" data-t="' + s.t + '">Tir ' + (i + 1) + ' (' + fmt(s.t, 1) + ' s)</button>'; }).join(' ') + ' <button type="button" class="lx-b ghost" data-all="1">Toute la séance</button>' : '';
+    var extra = '';
+    if (S.tirs && S.tirs.length > 1) extra += '<div class="card"><h3>Feuille « Tirs »</h3>' + tableHTML(S.tirs) + '</div>';
+    if (S.dep && S.dep.length > 1) extra += '<div class="card"><h3>Feuille « Deplacements » : passages d’une cible à l’autre</h3>' + tableHTML(S.dep) + '</div>';
+    if (S.par && S.par.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Parametres »</b> : les réglages utilisés pour cet export</summary>' + tableHTML(S.par) + '</details>';
+    if (S.eta && S.eta.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Etalonnage »</b></summary>' + tableHTML(S.eta) + '</details>';
+    $('lx-extra').innerHTML = extra;
+    view = [t[0], t[n - 1]];
+    build(); redraw();
+    $('lx-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function load(buf, name) {
+    try { S = parse(new Uint8Array(buf), name); msg('Fichier lu ✓ ' + S.cols.temps_s.length.toLocaleString('fr-FR') + ' mesures.'); show(); }
+    catch (e) { msg(e.message || 'Fichier illisible.', true); }
+  }
+  function readFile(f) { if (!f) return; var r = new FileReader(); r.onload = function () { load(r.result, f.name); }; r.readAsArrayBuffer(f); }
+
+  $('lx-open').addEventListener('click', function () { $('lx-file').value = ''; $('lx-file').click(); });
+  $('lx-file').addEventListener('change', function () { readFile(this.files[0]); });
+  $('lx-demo').addEventListener('click', function () {
+    msg('Chargement de la séance simulée…');
+    fetch('docs/seance-simulation.xlsx').then(function (r) { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then(function (b) { load(b, 'Séance simulée (exemple)'); }, function () { msg('Le fichier d’exemple n’a pas pu être chargé.', true); });
+  });
+  var dz = $('lx-drop');
+  ['dragenter', 'dragover'].forEach(function (e) { dz.addEventListener(e, function (ev) { ev.preventDefault(); dz.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (e) { dz.addEventListener(e, function (ev) { ev.preventDefault(); dz.classList.remove('over'); }); });
+  dz.addEventListener('drop', function (ev) { readFile(ev.dataTransfer.files[0]); });
+  $('lx-shots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.all) setView(-1e9, 1e9); else { var t = +b.dataset.t; setView(t - 3, t + 1.5); } });
+  window.addEventListener('resize', function () { if (S) redraw(); });
+})();
