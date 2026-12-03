@@ -18,7 +18,7 @@
     tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)' };
   var CHARTS = [
     { id: 'c-index', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
-    { id: 'c-trig', title: 'Queue de détente', left: ['pression_index_g'], right: [] },
+    { id: 'c-trig', title: 'Queue de détente', left: ['pression_index_g'], right: [], thirds: true },
     { id: 'c-arm', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
     { id: 'c-grip', title: 'Prise de la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
     { id: 'c-move', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
@@ -112,6 +112,15 @@
       if (s.a != null && s.a < view[1] && s.t > view[0]) { g.fillStyle = 'rgba(242,163,58,.13)'; g.fillRect(X(s.a), T, X(s.t) - X(s.a), ph); }
       if (s.t < view[0] || s.t > view[1]) return; g.strokeStyle = '#f2a33a'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(s.t), T); g.lineTo(X(s.t), T + ph); g.stroke(); g.setLineDash([]);
     });
+    if (minG != null && ch.thirds) {
+      [[0, 1 / 3, 'rgba(15,110,140,.05)'], [1 / 3, 2 / 3, 'rgba(15,110,140,.10)'], [2 / 3, 1, 'rgba(15,110,140,.16)']].forEach(function (b, q) {
+        var y0 = Y(minG * b[1], yl), y1 = Y(minG * b[0], yl); g.fillStyle = b[2]; g.fillRect(L, y0, pw, y1 - y0);
+        if (q < 2) { var yy = Math.round(y0) + 0.5; g.strokeStyle = '#0f6e8c'; g.lineWidth = 1; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(L, yy); g.lineTo(L + pw, yy); g.stroke(); g.setLineDash([]); }
+        g.fillStyle = '#0f6e8c'; g.font = '600 11px Inter, Arial, sans-serif'; g.textAlign = 'right'; g.fillText((q + 1) + (q ? 'e' : 'er') + ' tiers', L + pw - 6, (y0 + y1) / 2 + 4);
+      });
+      g.textAlign = 'left'; g.fillStyle = '#0f6e8c'; g.font = '11px Inter, Arial, sans-serif';
+      g.fillText(fmt(minG / 3, 0) + ' g', L + 6, Y(minG / 3, yl) - 4); g.fillText(fmt(2 * minG / 3, 0) + ' g', L + 6, Y(2 * minG / 3, yl) - 4);
+    }
     if (minG != null) {
       var ym = Math.round(Y(minG, yl)) + 0.5; g.strokeStyle = '#c8322a'; g.lineWidth = 1.2; g.setLineDash([8, 5]); g.beginPath(); g.moveTo(L, ym); g.lineTo(L + pw, ym); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#c8322a'; g.font = '600 11px Inter, Arial, sans-serif'; g.textAlign = 'left'; g.fillText('Poids de détente minimum ' + DISC[disc].label + ' : ' + minG + ' g', L + 6, ym - 5);
@@ -151,9 +160,9 @@
     CHARTS.forEach(function (c) {
       var left = c.left.filter(has), right = c.right.filter(has); if (!left.length && !right.length) return;
       var d = document.createElement('div'); d.className = 'card lx-chart';
-      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (left.indexOf('pression_index_g') >= 0 ? '<span><i class="minw"></i>Poids de détente minimum</span>' : '') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span><span><i class="band"></i>Durée du lâcher (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
+      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (left.indexOf('pression_index_g') >= 0 ? '<span><i class="minw"></i>Poids de détente minimum</span>' : '') + (c.thirds ? '<span><i class="thirds"></i>Tiers du poids de détente</span>' : '') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span><span><i class="band"></i>Durée du lâcher (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
       box.appendChild(d);
-      var ch = { canvas: d.querySelector('canvas'), read: d.querySelector('.lx-read'), left: left, right: right, sel: null };
+      var ch = { canvas: d.querySelector('canvas'), read: d.querySelector('.lx-read'), left: left, right: right, sel: null, thirds: !!c.thirds };
       charts.push(ch);
       var down = null;
       ch.canvas.addEventListener('mousemove', function (e) { if (down != null) { var r = ch.canvas.getBoundingClientRect(); ch.sel = [down, e.clientX - r.left]; } redraw(tAt(ch, e)); });
