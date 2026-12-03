@@ -17,13 +17,13 @@
     bras_lateral_deg: 'Bras latéral (°)', vitesse_laterale_bras_deg_s: 'Vitesse latérale (°/s)',
     tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)', vitesse_pression_index_g_s: 'Variation de la pression index (g/s) : positive quand l’index appuie, négative quand il relâche', var_paume_g_s: 'Paume (g/s)', var_majeur_g_s: 'Majeur (g/s)', var_annulaire_g_s: 'Annulaire (g/s)', var_auriculaire_g_s: 'Auriculaire (g/s)' };
   var CHARTS = [
-    { id: 'c-index', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
-    { id: 'c-trig', title: 'Queue de détente (index)', left: ['pression_index_g'], right: [], thirds: true },
-    { id: 'c-dpdt', title: 'Variation de la pression de l’index (grammes par seconde)', left: ['vitesse_pression_index_g_s'], right: [] },
-    { id: 'c-arm', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
-    { id: 'c-grip', title: 'Pression sur la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
-    { id: 'c-gripv', title: 'Variation de la pression sur la crosse (grammes par seconde)', left: ['var_paume_g_s', 'var_majeur_g_s', 'var_annulaire_g_s', 'var_auriculaire_g_s'], right: [], zero: true },
-    { id: 'c-move', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
+    { id: 'c-trig', grp: 'index', title: 'Queue de détente (index)', left: ['pression_index_g'], right: [], thirds: true },
+    { id: 'c-dpdt', grp: 'index', title: 'Variation de la pression de l’index (grammes par seconde)', left: ['vitesse_pression_index_g_s'], right: [] },
+    { id: 'c-grip', grp: 'crosse', title: 'Pression sur la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
+    { id: 'c-gripv', grp: 'crosse', title: 'Variation de la pression sur la crosse (grammes par seconde)', left: ['var_paume_g_s', 'var_majeur_g_s', 'var_annulaire_g_s', 'var_auriculaire_g_s'], right: [], zero: true },
+    { id: 'c-arm', grp: 'bras', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
+    { id: 'c-index', grp: 'bras', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
+    { id: 'c-move', grp: 'bras', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
   ];
 
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -169,12 +169,12 @@
   function tAt(ch, e) { var r = ch.canvas.getBoundingClientRect(), x = e.clientX - r.left; return view[0] + (x - ch.geo.L) / ch.geo.pw * (view[1] - view[0]); }
   function setView(a, b) { var t = S.cols.temps_s, mn = t[0], mx = t[t.length - 1]; a = Math.max(mn, a); b = Math.min(mx, b); if (b - a < 0.2) return; view = [a, b]; redraw(); }
   function build() {
-    var box = $('lx-charts'); box.innerHTML = ''; charts = [];
+    ['index', 'crosse', 'bras'].forEach(function (g) { $('lx-c-' + g).innerHTML = ''; }); charts = [];
     CHARTS.forEach(function (c) {
       var left = c.left.filter(has), right = c.right.filter(has); if (!left.length && !right.length) return;
       var d = document.createElement('div'); d.className = 'card lx-chart';
       d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (left.indexOf('pression_index_g') >= 0 ? '<span><i class="minw"></i>Poids de détente minimum</span>' : '') + (c.thirds ? '<span><i class="thirds"></i>Tiers du poids de détente</span>' : '') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span><span><i class="band"></i>Durée du lâcher (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
-      box.appendChild(d);
+      $('lx-c-' + c.grp).appendChild(d);
       var ch = { canvas: d.querySelector('canvas'), read: d.querySelector('.lx-read'), left: left, right: right, sel: null, thirds: !!c.thirds, zero: !!c.zero };
       charts.push(ch);
       var down = null;
@@ -277,7 +277,7 @@
     $('lx-extra').innerHTML = extra;
     $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras');
     view = [t[0], t[n - 1]];
-    build(); redraw();
+    build(); ['index', 'crosse', 'bras'].forEach(function (g) { var sec = $('lx-g-' + g); sec.hidden = !sec.querySelector('.card'); }); redraw();
     $('lx-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function load(buf, name) {
@@ -301,9 +301,9 @@
     [].forEach.call(document.querySelectorAll('button[data-disc]'), function (x) { var on = x.dataset.disc === disc; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); });
     $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras'); redraw();
   });
-  $('lx-bras').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  $('lx-lacher').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  $('lx-tirs').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('lx-bras').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('lx-lacher').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  $('lx-tirs').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-shots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.all) setView(-1e9, 1e9); else { var t = +b.dataset.t; setView(t - 3, t + 1.5); } });
   window.addEventListener('resize', function () { if (S) redraw(); });
 })();
