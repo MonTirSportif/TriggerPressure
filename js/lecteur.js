@@ -215,7 +215,7 @@
       return cb.length > 2 ? tbl('Le bras au moment du tir', cb, '<p class="lx-read">Valeurs à l’instant du repère de tir. Cliquez sur une ligne pour zoomer sur le tir.</p>') : '';
     }
     var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée du lâcher (s)', 'd', 2], ['Max pression index (g)', 'pk', 0], ['Écart au minimum ' + DISC[disc].label + ' (g)', 'em', 0]];
-    var h = tbl('Les tirs : pression de l’index', cols, '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p>');
+    var h = tbl('Le lâcher (index)', cols, '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p>');
     return h;
   }
   /* ---------- Détail du lâcher : temps pour chaque tiers du poids de détente ---------- */
