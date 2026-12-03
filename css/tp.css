@@ -50,3 +50,8 @@ pre code{background:none;padding:0;color:inherit}
 .mnav:not([hidden]){display:block;max-width:none;flex:none}
 .mnav a{flex:none;min-width:0;border:0;font-weight:400}
 .lx-leg i.band{height:10px;background:rgba(242,163,58,.35)}
+.lx-tirs{padding:1rem 1.1rem;margin:0 0 1rem}.lx-tirs::before{display:none}
+.lx-tt td,.lx-tt th{text-align:right}.lx-tt td:first-child,.lx-tt th:first-child{text-align:left}
+.lx-tt th{white-space:normal;font-size:.82rem;vertical-align:bottom}
+.lx-tt tbody tr{cursor:pointer}.lx-tt tbody tr:hover{background:#eef7fa}
+.lx-tt tfoot td{font-weight:600;background:#f3f6f9}.lx-tt tfoot tr.mm td{font-weight:400;color:var(--mut);font-size:.85rem}

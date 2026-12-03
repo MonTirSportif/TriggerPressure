@@ -161,6 +161,27 @@
     });
   }
 
+  /* ---------- Tableau des tirs ---------- */
+  function shotTable() {
+    if (!S.shots.length) return '';
+    var T = S.cols.temps_s, P = S.cols.pression_index_g, A = has('angle_bras_deg') ? S.cols.angle_bras_deg : null, V = has('vitesse_bras_deg_s') ? S.cols.vitesse_bras_deg_s : null;
+    var rows = S.shots.map(function (sh, k) {
+      var i = idxAt(sh.t), j0 = idxAt(sh.a != null ? sh.a : sh.t - 2), j1 = idxAt(sh.t + 1), pk = NaN;
+      if (P) for (var j = j0; j <= j1; j++) if (!(P[j] <= pk)) pk = isNaN(pk) ? P[j] : Math.max(pk, P[j]);
+      return { n: k + 1, t: sh.t, dt: k ? sh.t - S.shots[k - 1].t : NaN, d: sh.d != null ? sh.d : NaN, pk: pk, a: A ? A[i] : NaN, v: V ? V[i] : NaN };
+    });
+    function avg(key) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? v.reduce(function (a, b) { return a + b; }, 0) / v.length : NaN; }
+    function mm(key, f) { var v = rows.map(function (r) { return r[key]; }).filter(function (x) { return !isNaN(x); }); return v.length ? fmt(Math.min.apply(null, v), f) + ' – ' + fmt(Math.max.apply(null, v), f) : '–'; }
+    var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée de l’appui (s)', 'd', 2], ['Pic de pression index (g)', 'pk', 0]];
+    if (A) cols.push(['Angle du bras au tir (°)', 'a', 1]);
+    if (V) cols.push(['Vitesse du bras au tir (°/s)', 'v', 1]);
+    var h = '<div class="card lx-tirs"><h3>Les tirs</h3><div class="tp-tw"><table class="tp-t lx-tt"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr data-t="' + r.t + '" title="Zoomer sur ce tir">' + cols.map(function (c) { return '<td>' + (c[1] === 'n' ? 'Tir ' + r.n : fmt(r[c[1]], c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr class="avg"><td>Moyenne</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : fmt(avg(c[1]), c[2])) + '</td>'; }).join('') + '</tr>' +
+      '<tr class="mm"><td>Mini – maxi</td>' + cols.slice(1).map(function (c) { return '<td>' + (c[1] === 't' ? '' : mm(c[1], c[2])) + '</td>'; }).join('') + '</tr></tfoot></table></div>' +
+      '<p class="lx-read">Durée de l’appui : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Pic de pression : maximum entre le début de l’appui et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p></div>';
+    return h;
+  }
   /* ---------- Tableaux ---------- */
   function tableHTML(r, max) {
     if (!r || r.length < 2) return '';
@@ -185,6 +206,7 @@
     if (S.par && S.par.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Parametres »</b> : les réglages utilisés pour cet export</summary>' + tableHTML(S.par) + '</details>';
     if (S.eta && S.eta.length > 1) extra += '<details class="card lx-det"><summary><b>Feuille « Etalonnage »</b></summary>' + tableHTML(S.eta) + '</details>';
     $('lx-extra').innerHTML = extra;
+    $('lx-tirs').innerHTML = shotTable();
     view = [t[0], t[n - 1]];
     build(); redraw();
     $('lx-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -205,6 +227,7 @@
   ['dragenter', 'dragover'].forEach(function (e) { dz.addEventListener(e, function (ev) { ev.preventDefault(); dz.classList.add('over'); }); });
   ['dragleave', 'drop'].forEach(function (e) { dz.addEventListener(e, function (ev) { ev.preventDefault(); dz.classList.remove('over'); }); });
   dz.addEventListener('drop', function (ev) { readFile(ev.dataTransfer.files[0]); });
+  $('lx-tirs').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-charts').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-shots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.dataset.all) setView(-1e9, 1e9); else { var t = +b.dataset.t; setView(t - 3, t + 1.5); } });
   window.addEventListener('resize', function () { if (S) redraw(); });
 })();
