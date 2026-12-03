@@ -11,14 +11,15 @@
   var COLORS = { pression_index_g: '#c8322a', angle_bras_deg: '#7a8794', vitesse_bras_deg_s: '#0f6e8c',
     paume_g: '#6a3fb5', majeur_g: '#1f7a3d', annulaire_g: '#d06a00', auriculaire_g: '#b0285e',
     bras_lateral_deg: '#0f6e8c', vitesse_laterale_bras_deg_s: '#7fb7c9',
-    tete_avant_arriere_deg: '#c8322a', tete_cote_deg: '#1f7a3d', tete_rotation_deg: '#6a3fb5' };
+    tete_avant_arriere_deg: '#c8322a', tete_cote_deg: '#1f7a3d', tete_rotation_deg: '#6a3fb5', vitesse_pression_index_g_s: '#b0285e' };
   var LABELS = { pression_index_g: 'Pression index (g)', angle_bras_deg: 'Angle du bras (°)', vitesse_bras_deg_s: 'Vitesse du bras (°/s)',
     paume_g: 'Paume (g)', majeur_g: 'Majeur (g)', annulaire_g: 'Annulaire (g)', auriculaire_g: 'Auriculaire (g)',
     bras_lateral_deg: 'Bras latéral (°)', vitesse_laterale_bras_deg_s: 'Vitesse latérale (°/s)',
-    tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)' };
+    tete_avant_arriere_deg: 'Tête avant/arrière (°)', tete_cote_deg: 'Tête sur le côté (°)', tete_rotation_deg: 'Tête rotation (°)', vitesse_pression_index_g_s: 'Variation de la pression index (g/s) : positive quand l’index appuie, négative quand il relâche' };
   var CHARTS = [
     { id: 'c-index', title: 'Queue de détente et bras', left: ['pression_index_g'], right: ['angle_bras_deg', 'vitesse_bras_deg_s'] },
     { id: 'c-trig', title: 'Queue de détente', left: ['pression_index_g'], right: [], thirds: true },
+    { id: 'c-dpdt', title: 'Variation de la pression de l’index (grammes par seconde)', left: ['vitesse_pression_index_g_s'], right: [] },
     { id: 'c-arm', title: 'Bras', left: ['angle_bras_deg'], right: ['vitesse_bras_deg_s'] },
     { id: 'c-grip', title: 'Prise de la crosse', left: ['paume_g', 'majeur_g', 'annulaire_g', 'auriculaire_g'], right: [] },
     { id: 'c-move', title: 'Mouvements du bras et de la tête', left: ['bras_lateral_deg', 'tete_avant_arriere_deg', 'tete_cote_deg', 'tete_rotation_deg'], right: ['vitesse_laterale_bras_deg_s'] }
@@ -63,6 +64,12 @@
       var ti = tirs[0].indexOf('t_depart_s');
       if (ti >= 0) shots = tirs.slice(1).filter(function (r) { return r[ti] !== ''; }).map(function (r) { return { t: num(r[ti]) }; });
     }
+    /* vitesse de variation de la pression de l'index (g/s) : pente centrée sur environ 0,05 s, puis lissage léger */
+    if (cols.pression_index_g) {
+      var Pi = cols.pression_index_g, Ti = cols.temps_s, nn = Ti.length, fs = nn > 1 ? (nn - 1) / (Ti[nn - 1] - Ti[0]) : 100, kk = Math.max(1, Math.round(0.025 * fs)), raw = [];
+      for (var q = 0; q < nn; q++) { var a0 = Math.max(0, q - kk), a1 = Math.min(nn - 1, q + kk); raw.push(a1 > a0 && !isNaN(Pi[a0]) && !isNaN(Pi[a1]) ? (Pi[a1] - Pi[a0]) / (Ti[a1] - Ti[a0]) : NaN); }
+      cols.vitesse_pression_index_g_s = raw.map(function (v, q) { var sm = 0, c = 0; for (var z = Math.max(0, q - 1); z <= Math.min(nn - 1, q + 1); z++) if (!isNaN(raw[z])) { sm += raw[z]; c++; } return c ? sm / c : NaN; });
+    }
     var seuil = 50;
     if (par) par.forEach(function (r) { if (String(r[0]).trim() === 'debut_appui_g' && !isNaN(num(r[1]))) seuil = num(r[1]); });
     var P = cols.pression_index_g, T = cols.temps_s;
@@ -99,6 +106,7 @@
     var L = 52, R = ch.right.length ? 52 : 14, T = 34, B = 26, pw = W - L - R, ph = H - T - B;
     var i0 = idxAt(view[0]), i1 = Math.min(S.cols.temps_s.length - 1, idxAt(view[1]));
     var yl = range(ch.left, i0, i1), yr = ch.right.length ? range(ch.right, i0, i1) : null;
+    if (ch.left.indexOf('vitesse_pression_index_g_s') >= 0 && yl[1] > 0 && yl[0] < -1.3 * yl[1]) { yl[0] = -1.3 * yl[1]; ch.cut = true; } else ch.cut = false;
     var minG = ch.left.indexOf('pression_index_g') >= 0 ? DISC[disc].g : null;
     if (minG != null && yl[1] < minG * 1.08) yl[1] = minG * 1.08;
     var X = function (t) { return L + (t - view[0]) / (view[1] - view[0]) * pw; };
@@ -112,6 +120,7 @@
       if (s.a != null && s.a < view[1] && s.t > view[0]) { g.fillStyle = 'rgba(242,163,58,.13)'; g.fillRect(X(s.a), T, X(s.t) - X(s.a), ph); }
       if (s.t < view[0] || s.t > view[1]) return; g.strokeStyle = '#f2a33a'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(s.t), T); g.lineTo(X(s.t), T + ph); g.stroke(); g.setLineDash([]);
     });
+    if (ch.left.indexOf('vitesse_pression_index_g_s') >= 0 && yl[0] < 0 && yl[1] > 0) { var y0z = Math.round(Y(0, yl)) + 0.5; g.strokeStyle = '#1b2430'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, y0z); g.lineTo(L + pw, y0z); g.stroke(); }
     if (minG != null && ch.thirds) {
       [[0, 1 / 3, 'rgba(15,110,140,.05)'], [1 / 3, 2 / 3, 'rgba(15,110,140,.10)'], [2 / 3, 1, 'rgba(15,110,140,.16)']].forEach(function (b, q) {
         var y0 = Y(minG * b[1], yl), y1 = Y(minG * b[0], yl); g.fillStyle = b[2]; g.fillRect(L, y0, pw, y1 - y0);
@@ -135,6 +144,7 @@
     });
     if (hoverT != null && hoverT >= view[0] && hoverT <= view[1]) { g.strokeStyle = '#1b2430'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverT), T); g.lineTo(X(hoverT), T + ph); g.stroke(); }
     if (ch.sel) { g.fillStyle = 'rgba(15,110,140,.15)'; var a1 = Math.min(ch.sel[0], ch.sel[1]), b1 = Math.max(ch.sel[0], ch.sel[1]); g.fillRect(a1, T, b1 - a1, ph); }
+    if (ch.cut) { g.fillStyle = '#5a6676'; g.font = 'italic 11px Inter, Arial, sans-serif'; g.textAlign = 'left'; g.fillText('Relâchement après le tir : courbe coupée pour garder l’appui lisible', L + 6, T + ph - 6); }
     g.restore();
     /* étiquettes des tirs : numéro, instant et durée du lâcher */
     g.font = '600 11px Inter, Arial, sans-serif'; g.textAlign = 'center';
