@@ -7,14 +7,15 @@
   var charts = [];
   /* Disciplines séparées en précision et vitesse : le type de tir découle de la discipline choisie */
   var DISC = {
-    p10: { g: 500, m: 'prec', label: 'Pistolet 10 m' },
-    p25p: { g: 1000, m: 'prec', label: 'Pistolet 22 LR 25 m précision' },
-    p25v: { g: 1000, m: 'vit', label: 'Pistolet 22 LR 25 m vitesse' },
-    pvo: { g: 1000, m: 'vit', label: 'Pistolet vitesse olympique 25 m' }
+    p10: { g: 500, m: 'prec', d: '10 m', label: 'précision 10 m' },
+    p25p: { g: 1000, m: 'prec', d: '25 m', label: 'précision 25 m' },
+    v10: { g: 500, m: 'vit', d: '10 m', label: 'vitesse 10 m' },
+    p25v: { g: 1000, m: 'vit', d: '25 m', label: 'vitesse 25 m' }
   };
   var disc = 'p10';
   try {
     var sd = localStorage.getItem('tp-disc');
+    if (sd === 'pvo') sd = 'p25v';
     if (sd === 'p25') sd = localStorage.getItem('tp-mode') === 'vit' ? 'p25v' : 'p25p';   // anciens réglages
     if (DISC[sd]) disc = sd;
   } catch (e) {}
@@ -280,7 +281,7 @@
   }
   function discRow(m, title, extra) {
     return '<div class="lx-disc lx-fam' + (mode === m ? ' on' : '') + '" role="group" aria-label="Disciplines de ' + title.toLowerCase() + '"><b>' + title + ' :</b> ' +
-      Object.keys(DISC).filter(function (k) { return DISC[k].m === m; }).map(function (k) { return '<button type="button" class="lx-b' + (k === disc ? '' : ' ghost') + '" data-disc="' + k + '" aria-pressed="' + (k === disc) + '">' + DISC[k].label + ' (' + DISC[k].g + ' g)</button>'; }).join(' ') + extra + '</div>';
+      Object.keys(DISC).filter(function (k) { return DISC[k].m === m; }).map(function (k) { return '<button type="button" class="lx-b' + (k === disc ? '' : ' ghost') + '" data-disc="' + k + '" aria-pressed="' + (k === disc) + '">' + DISC[k].d + ' (' + DISC[k].g + ' g)</button>'; }).join(' ') + extra + '</div>';
   }
   /* ---------- Tableau des tirs ---------- */
   function shotTable(kind) {
