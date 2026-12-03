@@ -49,3 +49,4 @@ pre code{background:none;padding:0;color:inherit}
 @media print{.lx-drop,.lx-b,.burger,.mnav,.totop,.tp-cta{display:none!important}}
 .mnav:not([hidden]){display:block;max-width:none;flex:none}
 .mnav a{flex:none;min-width:0;border:0;font-weight:400}
+.lx-leg i.band{height:10px;background:rgba(242,163,58,.35)}

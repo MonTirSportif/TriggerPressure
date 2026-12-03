@@ -61,7 +61,18 @@
       var ti = tirs[0].indexOf('t_depart_s');
       if (ti >= 0) shots = tirs.slice(1).filter(function (r) { return r[ti] !== ''; }).map(function (r) { return { t: num(r[ti]) }; });
     }
-    return { name: fname, cols: cols, info: info, simulated: simulated, shots: shots, tirs: tirs, dep: dep, par: par, eta: eta };
+    var seuil = 50;
+    if (par) par.forEach(function (r) { if (String(r[0]).trim() === 'debut_appui_g' && !isNaN(num(r[1]))) seuil = num(r[1]); });
+    var P = cols.pression_index_g, T = cols.temps_s;
+    shots.forEach(function (sh) {
+      if (!P) return;
+      var lo = 0, hi = T.length - 1; while (lo < hi) { var m = (lo + hi) >> 1; if (T[m] < sh.t) lo = m + 1; else hi = m; }
+      var i = lo; while (i < T.length - 1 && !(P[i] > seuil)) i++;          // le repère peut précéder d'une mesure le franchissement
+      if (!(P[i] > seuil)) return;
+      var j = i; while (j > 0 && P[j - 1] > seuil && T[i] - T[j - 1] < 10) j--;
+      sh.a = T[j]; sh.d = sh.t - T[j];
+    });
+    return { name: fname, cols: cols, info: info, simulated: simulated, shots: shots, seuil: seuil, tirs: tirs, dep: dep, par: par, eta: eta };
   }
   function has(c) { var a = S.cols[c]; if (!a) return false; for (var i = 0; i < a.length; i++) if (!isNaN(a[i])) return true; return false; }
 
@@ -83,7 +94,7 @@
     var cv = ch.canvas, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    var L = 52, R = ch.right.length ? 52 : 14, T = 10, B = 26, pw = W - L - R, ph = H - T - B;
+    var L = 52, R = ch.right.length ? 52 : 14, T = 34, B = 26, pw = W - L - R, ph = H - T - B;
     var i0 = idxAt(view[0]), i1 = Math.min(S.cols.temps_s.length - 1, idxAt(view[1]));
     var yl = range(ch.left, i0, i1), yr = ch.right.length ? range(ch.right, i0, i1) : null;
     var X = function (t) { return L + (t - view[0]) / (view[1] - view[0]) * pw; };
@@ -93,7 +104,10 @@
     if (yr) ticks(yr[0], yr[1], 5).forEach(function (v) { g.textAlign = 'left'; g.fillText(String(v).replace('.', ','), L + pw + 6, Y(v, yr) + 4); });
     ticks(view[0], view[1], 8).forEach(function (t) { g.textAlign = 'center'; g.fillText(String(t).replace('.', ',') + ' s', X(t), H - 8); });
     g.save(); g.beginPath(); g.rect(L, T, pw, ph); g.clip();
-    S.shots.forEach(function (s) { if (s.t < view[0] || s.t > view[1]) return; g.strokeStyle = '#f2a33a'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(s.t), T); g.lineTo(X(s.t), T + ph); g.stroke(); g.setLineDash([]); });
+    S.shots.forEach(function (s) {
+      if (s.a != null && s.a < view[1] && s.t > view[0]) { g.fillStyle = 'rgba(242,163,58,.13)'; g.fillRect(X(s.a), T, X(s.t) - X(s.a), ph); }
+      if (s.t < view[0] || s.t > view[1]) return; g.strokeStyle = '#f2a33a'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(s.t), T); g.lineTo(X(s.t), T + ph); g.stroke(); g.setLineDash([]);
+    });
     var step = Math.max(1, Math.floor((i1 - i0) / (pw * 2)));
     [[ch.left, yl], [ch.right, yr]].forEach(function (p) {
       p[0].forEach(function (k) {
@@ -105,6 +119,17 @@
     if (hoverT != null && hoverT >= view[0] && hoverT <= view[1]) { g.strokeStyle = '#1b2430'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(hoverT), T); g.lineTo(X(hoverT), T + ph); g.stroke(); }
     if (ch.sel) { g.fillStyle = 'rgba(15,110,140,.15)'; var a1 = Math.min(ch.sel[0], ch.sel[1]), b1 = Math.max(ch.sel[0], ch.sel[1]); g.fillRect(a1, T, b1 - a1, ph); }
     g.restore();
+    /* étiquettes des tirs : numéro, instant et durée de l'appui */
+    g.font = '600 11px Inter, Arial, sans-serif'; g.textAlign = 'center';
+    var lastX = -1e9;
+    S.shots.forEach(function (s, k) {
+      if (s.t < view[0] || s.t > view[1]) return;
+      var x = X(s.t), l1 = 'Tir ' + (k + 1) + ' · ' + fmt(s.t, 2) + ' s', l2 = s.d != null ? 'appui ' + fmt(s.d, 2) + ' s' : '';
+      var w = Math.max(g.measureText(l1).width, g.measureText(l2).width);
+      if (x - w / 2 < lastX + 4) return; lastX = x + w / 2;
+      x = Math.min(Math.max(x, L + w / 2), L + pw - w / 2);
+      g.fillStyle = '#b86a00'; g.fillText(l1, x, 12); if (l2) { g.fillStyle = '#5a6676'; g.font = '11px Inter, Arial, sans-serif'; g.fillText(l2, x, 26); g.font = '600 11px Inter, Arial, sans-serif'; }
+    });
     ch.geo = { L: L, pw: pw };
     var rd = ch.read;
     if (hoverT != null) { var j = idxAt(hoverT); rd.innerHTML = '<b>' + fmt(S.cols.temps_s[j], 2) + ' s</b> · ' + ch.left.concat(ch.right).map(function (k) { return '<span style="color:' + COLORS[k] + '">' + LABELS[k].replace(/ \(.*/, '') + ' ' + fmt(S.cols[k][j], 1) + '</span>'; }).join(' · '); }
@@ -118,7 +143,7 @@
     CHARTS.forEach(function (c) {
       var left = c.left.filter(has), right = c.right.filter(has); if (!left.length && !right.length) return;
       var d = document.createElement('div'); d.className = 'card lx-chart';
-      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
+      d.innerHTML = '<h3>' + c.title + '</h3><div class="lx-leg">' + left.concat(right).map(function (k) { return '<span><i style="background:' + COLORS[k] + '"></i>' + LABELS[k] + (right.indexOf(k) >= 0 ? ' — axe de droite' : '') + '</span>'; }).join('') + (S.shots.length ? '<span><i class="dash"></i>Repère de tir</span><span><i class="band"></i>Durée de l’appui (index au-dessus de ' + fmt(S.seuil, 0) + ' g jusqu’au tir)</span>' : '') + '</div><canvas></canvas><p class="lx-read"></p>';
       box.appendChild(d);
       var ch = { canvas: d.querySelector('canvas'), read: d.querySelector('.lx-read'), left: left, right: right, sel: null };
       charts.push(ch);
