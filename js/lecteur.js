@@ -241,7 +241,7 @@
     function pct(r, key) { return (!isNaN(r[key]) && r.tot > 0) ? ' <small>(' + Math.round(r[key] / r.tot * 100) + ' %)</small>' : ''; }
     var a1 = avg('d1'), a2 = avg('d2'), a3 = avg('d3'), at = avg('tot');
     var hd = function (q, a, b) { return q + ' tiers<br><small>' + fmt(a, 0) + ' → ' + fmt(b, 0) + ' g · temps (s)</small>'; };
-    var h = '<div class="card lx-tirs"><h3>Le détail du lâcher</h3>' +
+    var h = '<div class="card lx-tirs"><h3>Le détail du lâcher (index)</h3>' +
       '<p class="lx-read" style="margin-top:0">Temps pour franchir chaque tiers du poids de détente minimum (' + DISC[disc].label + ' : ' + W + ' g), depuis le début du lâcher (' + fmt(S.seuil, 0) + ' g). Entre parenthèses : la part de chaque tiers dans la durée totale. En dessous : la vitesse de montée de la pression, en grammes par seconde.</p>' +
       '<div class="tp-tw"><table class="tp-t lx-tt"><thead><tr><th>Tir</th><th>' + hd('1er', S.seuil, W / 3) + '</th><th>' + hd('2e', W / 3, 2 * W / 3) + '</th><th>' + hd('3e', 2 * W / 3, W) + '</th><th>Total jusqu’à ' + W + ' g<br><small>temps (s)</small></th></tr></thead><tbody>' +
       rows.map(function (r) { return '<tr data-t="' + S.shots[r.n - 1].t + '" title="Zoomer sur ce tir"><td>Tir ' + r.n + '</td><td>' + cell(r.d1) + pct(r, 'd1') + sp(r.v1) + '</td><td>' + cell(r.d2) + pct(r, 'd2') + sp(r.v2) + '</td><td>' + cell(r.d3) + pct(r, 'd3') + sp(r.v3) + '</td><td>' + cell(r.tot) + sp(r.vt) + '</td></tr>'; }).join('') +
