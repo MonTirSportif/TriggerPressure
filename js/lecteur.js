@@ -191,7 +191,7 @@
     if (hoverT != null) { var j = idxAt(hoverT); rd.innerHTML = '<b>' + fmt(S.cols.temps_s[j], 2) + ' s</b> · ' + ch.left.concat(ch.right).map(function (k) { return '<span style="color:' + COLORS[k] + '">' + LABELS[k].replace(/ \(.*/, '') + ' ' + fmt(S.cols[k][j], 1) + '</span>'; }).join(' · '); }
     else rd.textContent = 'Survolez le graphique pour lire les valeurs. Glissez pour zoomer, double-cliquez pour tout revoir.';
   }
-  function redraw(h) { charts.forEach(function (c) { draw(c, h); }); $('lx-view').textContent = 'Affiché : ' + fmt(view[0], 2) + ' s à ' + fmt(view[1], 2) + ' s'; }
+  function redraw(h) { charts.forEach(function (c) { draw(c, h); }); if (h == null) drawSpec(); $('lx-view').textContent = 'Affiché : ' + fmt(view[0], 2) + ' s à ' + fmt(view[1], 2) + ' s'; }
   function tAt(ch, e) { var r = ch.canvas.getBoundingClientRect(), x = e.clientX - r.left; return view[0] + (x - ch.geo.L) / ch.geo.pw * (view[1] - view[0]); }
   function setView(a, b) { var t = S.cols.temps_s, mn = t[0], mx = t[t.length - 1]; a = Math.max(mn, a); b = Math.min(mx, b); if (b - a < 0.2) return; view = [a, b]; redraw(); }
   function build() {
@@ -217,6 +217,46 @@
     });
   }
 
+  /* ---------- Graphique spécifique : début du lâcher et position du bras, tous les tirs superposés ---------- */
+  function specCard() {
+    var box = $('lx-spec'); if (!box) return;
+    if (mode !== 'prec' || !S.shots.some(function (x) { return x.ref != null; })) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="card lx-chart"><h3>Début du lâcher et position du bras (précision)</h3>' +
+      '<div class="lx-leg"><span><i class="zone"></i>Zone de tir : position du bras au tir ± ' + fmt(tol, 1) + '°</span><span><i style="background:#9aa5b1"></i>Bras avant le lâcher</span><span><i style="background:#1f7a3d"></i>Lâcher commencé bras sur la cible</span><span><i style="background:#c8322a"></i>Lâcher commencé trop tôt</span><span><b style="color:#1b2430">●</b> début du lâcher</span></div>' +
+      '<p class="lx-read" style="margin-top:0"><b>' + (function () { var j = S.shots.filter(function (x) { return x.ok != null; }); return j.filter(function (x) { return x.ok; }).length + ' / ' + j.length; })() + ' lâchers commencés bras sur la cible</b></p><canvas></canvas><p class="lx-read">Tous les tirs superposés, alignés sur l’instant du tir (0 s). En hauteur : l’écart du bras par rapport à sa position au moment du tir (positif = au-dessus). Le lâcher est bon quand il commence dans la zone de tir et que la courbe y reste jusqu’au tir.</p></div>';
+    drawSpec();
+  }
+  function drawSpec() {
+    var box = $('lx-spec'), cv = box && box.querySelector('canvas'); if (!cv) return;
+    var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    var T = S.cols.temps_s, AA = S.cols.angle_bras_deg, L = 52, R = 14, Tp = 12, B = 26, pw = W - L - R, ph = H - Tp - B;
+    var t0 = -3, t1 = 0.5, sh = S.shots.filter(function (x) { return x.ref != null; });
+    var mn = -tol * 2, mx = tol * 2;
+    sh.forEach(function (s) { for (var i = idxAt(s.t + t0); i <= idxAt(s.t + t1); i++) { var v = AA[i] - s.ref; if (!isNaN(v)) { mn = Math.min(mn, v); mx = Math.max(mx, v); } } });
+    var pad = (mx - mn) * 0.06; mn -= pad; mx += pad;
+    var X = function (t) { return L + (t - t0) / (t1 - t0) * pw; }, Y = function (v) { return Tp + ph - (v - mn) / (mx - mn) * ph; };
+    g.font = '11px Inter, Arial, sans-serif'; g.fillStyle = '#5a6676'; g.strokeStyle = '#d5dbe3'; g.lineWidth = 1;
+    ticks(mn, mx, 6).forEach(function (v) { var y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); g.textAlign = 'right'; g.fillText(String(v).replace('.', ',') + '°', L - 6, y + 4); });
+    ticks(t0, t1, 7).forEach(function (t) { g.textAlign = 'center'; g.fillText((t > 0 ? '+' : '') + String(t).replace('.', ',') + ' s', X(t), H - 8); });
+    g.fillStyle = 'rgba(31,122,61,.10)'; g.fillRect(L, Y(tol), pw, Y(-tol) - Y(tol));
+    g.strokeStyle = '#1f7a3d'; g.setLineDash([3, 3]); [tol, -tol].forEach(function (v) { var y = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(L, y); g.lineTo(L + pw, y); g.stroke(); }); g.setLineDash([]);
+    g.strokeStyle = '#f2a33a'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(0), Tp); g.lineTo(X(0), Tp + ph); g.stroke(); g.setLineDash([]);
+    g.save(); g.beginPath(); g.rect(L, Tp, pw, ph); g.clip();
+    sh.forEach(function (s) {
+      var i0 = idxAt(s.t + t0), i1 = idxAt(s.t + t1), col = s.ok ? '#1f7a3d' : '#c8322a';
+      [[i0, idxAt(s.a), '#9aa5b1', 1.2], [idxAt(s.a), idxAt(s.t), col, 2.6], [idxAt(s.t), i1, '#9aa5b1', 1.2]].forEach(function (seg) {
+        g.strokeStyle = seg[2]; g.lineWidth = seg[3]; g.beginPath(); var pen = false;
+        for (var i = seg[0]; i <= seg[1]; i++) { var v = AA[i] - s.ref; if (isNaN(v)) { pen = false; continue; } var x = X(T[i] - s.t), y = Y(v); if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; } }
+        g.stroke();
+      });
+      var ia = idxAt(s.a), xa = X(T[ia] - s.t), ya = Y(AA[ia] - s.ref);
+      g.fillStyle = col; g.beginPath(); g.arc(xa, ya, 4.5, 0, 6.3); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.stroke();
+      g.fillStyle = col; g.font = '600 11px Inter, Arial, sans-serif'; g.textAlign = 'right'; g.fillText('Tir ' + (S.shots.indexOf(s) + 1), xa - 7, ya - 6);
+    });
+    g.restore();
+  }
   /* ---------- Tableau des tirs ---------- */
   function shotTable(kind) {
     if (!S.shots.length) return '';
@@ -242,7 +282,6 @@
       return cb.length > 2 ? tbl('Le bras au moment du tir', cb, '<p class="lx-read">Valeurs à l’instant du repère de tir. Cliquez sur une ligne pour zoomer sur le tir.</p>') : '';
     }
     var cols = [['Tir', 'n', 0], ['Instant (s)', 't', 2], ['Intervalle depuis le tir précédent (s)', 'dt', 1], ['Durée du lâcher (s)', 'd', 2], ['Max pression index (g)', 'pk', 0], ['Écart au minimum ' + DISC[disc].label + ' (g)', 'em', 0]];
-    if (anyJudged()) cols.push(['Début du lâcher', 'vd', 0]);
     var h = tbl('Le lâcher (index)', cols, '<p class="lx-read">Durée du lâcher : de ' + fmt(S.seuil, 0) + ' g sur la queue de détente jusqu’au repère de tir. Max pression index : maximum entre le début du lâcher et 1 s après le repère. Cliquez sur une ligne pour zoomer sur le tir.</p>');
     return h;
   }
@@ -307,7 +346,7 @@
     verdicts();
     $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras');
     view = [t[0], t[n - 1]];
-    build(); ['index', 'crosse', 'bras'].forEach(function (g) { var sec = $('lx-g-' + g); sec.hidden = !sec.querySelector('.card'); }); redraw();
+    build(); specCard(); ['index', 'crosse', 'bras'].forEach(function (g) { var sec = $('lx-g-' + g); sec.hidden = !sec.querySelector('.card'); }); redraw();
     $('lx-out').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function load(buf, name) {
@@ -328,12 +367,12 @@
   dz.addEventListener('drop', function (ev) { readFile(ev.dataTransfer.files[0]); });
   $('lx-head').addEventListener('click', function (e) {
     var bm = e.target.closest('button[data-mode]');
-    if (bm) { mode = bm.dataset.mode; try { localStorage.setItem('tp-mode', mode); } catch (x) {} [].forEach.call(document.querySelectorAll('button[data-mode]'), function (x) { var on = x.dataset.mode === mode; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); }); $('lx-tirs').innerHTML = shotTable(); build(); redraw(); return; }
+    if (bm) { mode = bm.dataset.mode; try { localStorage.setItem('tp-mode', mode); } catch (x) {} [].forEach.call(document.querySelectorAll('button[data-mode]'), function (x) { var on = x.dataset.mode === mode; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); }); $('lx-tirs').innerHTML = shotTable(); build(); specCard(); redraw(); return; }
     var b = e.target.closest('button[data-disc]'); if (!b) return; disc = b.dataset.disc; try { localStorage.setItem('tp-disc', disc); } catch (x) {}
     [].forEach.call(document.querySelectorAll('button[data-disc]'), function (x) { var on = x.dataset.disc === disc; x.classList.toggle('ghost', !on); x.setAttribute('aria-pressed', String(on)); });
     $('lx-tirs').innerHTML = shotTable(); $('lx-lacher').innerHTML = lacherTable(); $('lx-bras').innerHTML = shotTable('bras'); redraw();
   });
-  $('lx-head').addEventListener('change', function (e) { if (e.target.id !== 'lx-tol') return; var v = parseFloat(String(e.target.value).replace(',', '.')); if (!(v > 0)) return; tol = v; try { localStorage.setItem('tp-tol', v); } catch (x) {} verdicts(); $('lx-tirs').innerHTML = shotTable(); build(); redraw(); });
+  $('lx-head').addEventListener('change', function (e) { if (e.target.id !== 'lx-tol') return; var v = parseFloat(String(e.target.value).replace(',', '.')); if (!(v > 0)) return; tol = v; try { localStorage.setItem('tp-tol', v); } catch (x) {} verdicts(); $('lx-tirs').innerHTML = shotTable(); build(); specCard(); redraw(); });
   $('lx-bras').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-lacher').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   $('lx-tirs').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-t]'); if (!tr) return; var t = +tr.dataset.t; setView(t - 3, t + 1.5); $('lx-g-index').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
