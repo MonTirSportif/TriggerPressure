@@ -356,7 +356,7 @@
     var pk = -Infinity; (S.cols.pression_index_g || []).forEach(function (v) { if (v > pk) pk = v; });
     $('lx-out').hidden = false;
     $('lx-head').innerHTML = (S.simulated ? '<p class="lx-warn"><b>Données simulées :</b> ce fichier vient du simulateur du logiciel, pas d’un vrai tireur.</p>' : '') +
-      '<h2>' + esc(S.name) + '</h2>' +
+      '<div class="kicker">ShotLab · analyse des données du tir</div><h2>' + esc(S.name) + '</h2>' +
       discRow('prec', 'Précision', ' <label class="lx-tol">Tolérance du bras <input type="number" id="lx-tol" min="0.2" max="5" step="0.1" value="' + tol + '"> °</label> <small class="lx-hint">Le bras monte au-dessus de la cible puis redescend doucement : le lâcher doit commencer au dernier moment, quand le bras est revenu à moins de la tolérance de sa position de tir. Vert si c’est le cas, rouge sinon.</small>') +
       discRow('vit', 'Vitesse', ' <small class="lx-hint">Le bras arrive par le bas et le tireur commence à appuyer pendant la montée, avant d’être en position de tir : vert si c’est le cas, rouge si l’appui ne commence qu’une fois le bras en position. Même tolérance que la précision.</small>') +
       '<div class="lx-kpi">' + [['Durée', fmt(dur, 1) + ' s'], ['Mesures', n.toLocaleString('fr-FR')], ['Fréquence', fmt((n - 1) / dur, 0) + ' par s'], ['Repères de tir', S.shots.length], ['Max pression index', fmt(pk, 0) + ' g']]
