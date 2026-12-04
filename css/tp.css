@@ -69,3 +69,15 @@ pre code{background:none;padding:0;color:inherit}
 .lx-fam{border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;margin:.4rem 0;opacity:.75}.lx-fam.on{opacity:1;border-color:#1f7a3d;background:rgba(31,122,61,.05)}.lx-fam .lx-hint{display:block}
 
 .tp-projet{border-left:4px solid #f2a33a;background:var(--card);padding:.6rem .9rem;border-radius:8px;margin:.8rem 0 0;font-size:.95rem}
+/* Charte graphique Datatir */
+.ch-logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem;margin:1rem 0 2rem}
+.ch-fig{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.5rem;text-align:center}
+.ch-fig img{max-width:100%;height:auto}.ch-fig figcaption{color:var(--mut);font-size:.85rem;margin-top:.6rem}
+.ch-fig.dark{background:#14222e;border-color:#14222e}.ch-fig.dark figcaption{color:#b9c6d2}
+.ch-sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.8rem;margin:1rem 0}
+.ch-sw{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:.8rem;display:flex;flex-direction:column;gap:.15rem;font-size:.88rem}
+.ch-sw span{color:var(--mut)}.ch-chip{height:72px;border-radius:10px;display:flex;align-items:flex-end;padding:.4rem .6rem;font-weight:600;font-size:.82rem;margin-bottom:.4rem;border:1px solid rgba(0,0,0,.06)}
+.ch-typo1{font-family:"Barlow Condensed";font-weight:700;font-size:2.6rem;line-height:1;margin:0 0 .5rem}
+.ch-typo2{font-family:Inter;font-weight:600;font-size:2rem;line-height:1.1;margin:0 0 .5rem}
+.ch-icons{display:flex;align-items:flex-end;gap:1.2rem;margin:1rem 0}.ch-icons img{border-radius:22%}
+.ch-dl{display:flex;flex-wrap:wrap;gap:.2rem}

@@ -1,17 +1,22 @@
 /* TriggerPressure : fonctionnement hors connexion (application installable).
    À chaque modification importante du site, augmenter VERSION pour que les téléphones récupèrent la nouvelle version. */
-var VERSION = 'tp-2026-12-04f';
+var VERSION = 'tp-2026-12-04g';
 var PRECACHE = [
   "./",
   "index.html",
   "mentions-legales.html",
+  "charte.html",
+  "img/datatir-logo.svg",
+  "img/datatir-logo-sombre.svg",
+  "img/datatir-symbole.svg",
+  "img/datatir-icone.svg",
   "css/site.css?v=1",
-  "css/tp.css?v=12",
+  "css/tp.css?v=13",
   "js/tp.js?v=1",
   "js/lecteur.js?v=27",
   "js/xlsx.mini.min.js",
   "manifest.webmanifest",
-  "img/favicon.png",
+  "img/favicon.png?v=2",
   "img/icone-192.png",
   "img/icone-512.png",
   "docs/seance-simulation.xlsx",
