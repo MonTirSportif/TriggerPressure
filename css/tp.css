@@ -68,4 +68,4 @@ pre code{background:none;padding:0;color:inherit}
 
 .lx-fam{border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;margin:.4rem 0;opacity:.75}.lx-fam.on{opacity:1;border-color:#1f7a3d;background:rgba(31,122,61,.05)}.lx-fam .lx-hint{display:block}
 
-.tp-shotlab{border-left:4px solid #f2a33a;background:var(--card);padding:.6rem .9rem;border-radius:8px;margin:.8rem 0 0;font-size:.95rem}
+.tp-projet{border-left:4px solid #f2a33a;background:var(--card);padding:.6rem .9rem;border-radius:8px;margin:.8rem 0 0;font-size:.95rem}
